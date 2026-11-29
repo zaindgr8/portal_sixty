@@ -96,13 +96,14 @@ export async function tick() {
  * runs between requests, so this is what does the work: right after a request that queued a job (kick), when
  * the listing page polls, and from the cron route for retries and delayed jobs.
  */
-export async function drain(budgetMs = 240_000) {
+export async function drain(budgetMs = 240_000, o: { wait?: boolean } = {}) {
   const end = Date.now() + budgetMs;
   let done = 0;
   while (Date.now() < end) {
     const started = await claim();
     if (!started.length) {
-      if ((g.__ptRunning ?? 0) === 0) break;
+      // Nothing to claim: stop, unless asked to wait for work this instance is already running.
+      if ((g.__ptRunning ?? 0) === 0 || o.wait === false) break;
       await new Promise((r) => setTimeout(r, 1000)); // others still running here: wait, then look again
       continue;
     }
@@ -113,9 +114,9 @@ export async function drain(budgetMs = 240_000) {
 }
 
 /** Start work after the response is sent (keeps the serverless function alive until it's done). */
-export function kick(budgetMs?: number) {
+export function kick(budgetMs?: number, o: { wait?: boolean } = {}) {
   try {
-    after(() => drain(budgetMs));
+    after(() => drain(budgetMs, o));
   } catch {
     setTimeout(() => void tick(), 50); // not inside a request (e.g. a job queuing a follow-up): the loop picks it up
   }

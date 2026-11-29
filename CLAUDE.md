@@ -1,0 +1,26 @@
+# Sixty portal: working rules
+
+## Keep Vercel light (this portal once used up the whole Vercel plan)
+Vercel bills function time (GB-hours), invocations and data transfer. Every change must keep all three low.
+
+- **No long-lived connections on Vercel.** No server-sent events, websockets or streaming responses that stay open.
+  `/api/whatsapp/events` answers 204 on Vercel (`serverless` from `src/lib/throttle.ts`); keep it that way.
+- **No background timers on Vercel.** `setInterval` in server code must be skipped when `process.env.VERCEL` is set.
+  Recurring work goes in the daily cron (`/api/proptech/cron`, `vercel.json`) or runs after a request with `after()`.
+- **Throttle work triggered by page loads.** Anything a refresh kicks off (syncs, backfills, AI) runs at most once a
+  minute per workspace: `allow(key, ms)` from `src/lib/throttle.ts`.
+- **Polling:** 4 s minimum while something is actively running, 30 s or more otherwise, only while the tab is visible,
+  and stop as soon as the work is done. Never poll "just in case".
+- **Files never pass through Vercel.** Browsers, portals and feeds get files from Supabase Storage with signed URLs
+  (or a 302 to one). Uploads go browser → storage via a signed upload link (`signUpload`). Only small, user-triggered
+  downloads (bundle PDF, photos zip) may stream through a function. `tests/vercel-budget.test.ts` enforces this.
+- **Heavy work stays off Vercel.** Video generation and rendering, large AI batches and image processing at scale run
+  on an external API or worker; the portal only queues the job and stores the result in Supabase Storage.
+- **Keep `maxDuration` as low as the work needs.** 300 s only for AI and portal jobs that genuinely need it.
+- **Cache what doesn't change** (`Cache-Control: private, max-age=31536000, immutable` for media).
+
+## Other rules
+- Ask before adding paid services, changing auth, or running destructive database migrations.
+- Owner details (name, Emirates ID / passport, phone) are never published, never sent to portals or the extension,
+  and shown only to agency admins.
+- Every agency's data is separate (`workspace_id` on every query).

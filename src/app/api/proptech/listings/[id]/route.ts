@@ -18,7 +18,8 @@ export const GET = handle(async (req: Request, { params }: P) => {
   if (!b) return fail("Listing not found.", 404);
   // While the page polls a busy listing, move its queued work along (retries, portal status checks).
   const busy = b.listing.status === "processing" || b.listing.progress.step === "writing" || b.portals.some((p) => (p.status === "queued" || p.status === "submitted") && b.methods?.[p.portal] !== "extension");
-  if (busy) kick(45_000);
+  // A poll only claims due work (retries, status checks); it never holds the function waiting.
+  if (busy) kick(30_000, { wait: false });
   return json(b);
 });
 

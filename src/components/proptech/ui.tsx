@@ -99,7 +99,7 @@ export function useBundle(id: string) {
       if (!cur || document.visibilityState !== 'visible') return;
       const busy = cur.listing.status === 'processing' || cur.listing.progress.step === 'writing' || cur.portals.some((p) => (p.status === 'queued' || p.status === 'submitted') && !p.externalId?.startsWith('ext:'));
       if (busy) load();
-    }, 2000);
+    }, 4000);
     return () => clearInterval(t);
   }, [load]);
   return { b, setB, error, setError, reload: load };

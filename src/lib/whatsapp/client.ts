@@ -40,22 +40,31 @@ function deliver(e: LiveEvent) {
   }, 120);
 }
 
+// Live stream where the server supports it (a long-running server). On Vercel the server answers 204 and
+// the light timer below does the refreshing. Failures back off (3s, 6s, 12s… up to 5 min) and stop after a
+// few tries that never connected, so a tab never hammers the server.
+let failures = 0;
+let everConnected = false;
 function connect() {
   es = new EventSource("/api/whatsapp/events");
   es.onmessage = (m) => {
+    everConnected = true;
+    failures = 0;
     try { deliver(JSON.parse(m.data)); } catch {}
   };
   es.onerror = () => {
     es?.close();
     es = null;
-    retry = setTimeout(connect, 3000);
+    failures++;
+    if (!everConnected && failures >= 3) return; // no live stream here: rely on the timer
+    retry = setTimeout(connect, Math.min(300_000, 3000 * 2 ** (failures - 1)));
   };
 }
 
 function start() {
   connect();
   // Safety net in case the event stream is buffered by a proxy; skipped while the tab is hidden.
-  poll = setInterval(() => document.visibilityState === "visible" && deliver({ type: "poll" }), 20_000);
+  poll = setInterval(() => document.visibilityState === "visible" && deliver({ type: "poll" }), 30_000);
 }
 function stop() {
   es?.close();

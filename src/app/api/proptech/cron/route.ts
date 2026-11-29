@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { drain } from "@/lib/proptech/jobs";
 import { registerProptechJobs } from "@/lib/proptech/worker";
 import { complianceSweep } from "@/lib/proptech/compliance-sweep";
+import { refreshAllTokens } from "@/lib/instagram/connect";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,6 +20,8 @@ export async function GET(req: Request) {
   registerProptechJobs();
   // Permits that expired since yesterday: take down or flag first, then run whatever that queued.
   const compliance = await complianceSweep().catch((e: Error) => ({ error: e.message }));
+  // Instagram tokens last ~60 days; renew the ones getting close (there are no background timers on Vercel).
+  const instagram = await refreshAllTokens().then(() => "ok", (e: Error) => e.message);
   const done = await drain(240_000);
-  return Response.json({ ok: true, done, compliance });
+  return Response.json({ ok: true, done, compliance, instagram });
 }
