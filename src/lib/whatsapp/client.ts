@@ -64,7 +64,7 @@ function connect() {
 function start() {
   connect();
   // Safety net in case the event stream is buffered by a proxy; skipped while the tab is hidden.
-  poll = setInterval(() => document.visibilityState === "visible" && deliver({ type: "poll" }), 30_000);
+  poll = setInterval(() => document.visibilityState === "visible" && deliver({ type: "poll" }), 60_000);
 }
 function stop() {
   es?.close();

@@ -17,6 +17,10 @@ Vercel bills function time (GB-hours), invocations and data transfer. Every chan
 - **Heavy work stays off Vercel.** Video generation and rendering, large AI batches and image processing at scale run
   on an external API or worker; the portal only queues the job and stores the result in Supabase Storage.
 - **Keep `maxDuration` as low as the work needs.** 300 s only for AI and portal jobs that genuinely need it.
+- **WhatsApp is inbound-only and event-driven.** Work starts when a message arrives (Twilio webhook →
+  `/api/webhooks/twilio`, which saves it, forwards to n8n and then catches up from Twilio since the last stored
+  message). Page loads only read the database. No scheduled outbound sends (the n8n "Freya outbound" workflow is off).
+- **Stay within Vercel Hobby limits**: daily cron only, no always-on work, short functions.
 - **Cache what doesn't change** (`Cache-Control: private, max-age=31536000, immutable` for media).
 
 ## Other rules

@@ -1,5 +1,5 @@
 import "server-only";
-import { countConversations } from "./store";
+import { countConversations, lastMessageAt } from "./store";
 import { importHistory, twilioConfigured } from "./twilio";
 import { inWorkspace, workspaceId } from "../tenant/context";
 import { listWorkspaces } from "../tenant/workspaces";
@@ -32,6 +32,19 @@ export async function syncFromTwilio() {
   } finally {
     polling.delete(id);
   }
+}
+
+/**
+ * Fetch from Twilio everything newer than the last message we have stored (minus a small overlap), so a gap
+ * of any length (portal paused, webhook down) is filled. Triggered by an incoming message and by Sync; never
+ * on page refresh. Messages already stored are only refreshed, never duplicated.
+ */
+export async function catchUp(o: { maxDays?: number; limit?: number } = {}) {
+  if (!(await twilioConfigured())) return 0;
+  const last = await lastMessageAt();
+  const floor = Date.now() - (o.maxDays ?? 31) * 86_400_000;
+  const since = new Date(Math.max(floor, (last ? new Date(last).getTime() : floor) - 10 * 60_000));
+  return importHistory(o.limit ?? 1000, since);
 }
 
 /** Every active workspace, one after another. */

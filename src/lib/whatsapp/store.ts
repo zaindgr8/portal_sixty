@@ -221,6 +221,11 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
 export async function listConversations(): Promise<Conversation[]> {
   return (await sbAll<ConvRow>(`conversations?${await ws()}&select=*&order=last_message_at.desc`)).map(toConversation);
 }
+/** When the newest stored message was sent (any direction), or null if there are none. */
+export async function lastMessageAt(): Promise<string | null> {
+  const rows = await sb<{ created_at: string }[]>(`messages?${await ws()}&select=created_at&order=created_at.desc&limit=1`);
+  return rows[0]?.created_at ?? null;
+}
 export async function countConversations(): Promise<number> {
   return (await sb<{ id: string }[]>(`conversations?${await ws()}&select=id&limit=1`)).length;
 }
