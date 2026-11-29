@@ -20,7 +20,9 @@ Vercel bills function time (GB-hours), invocations and data transfer. Every chan
 - **WhatsApp is inbound-only and event-driven.** Work starts when a message arrives (Twilio webhook →
   `/api/webhooks/twilio`, which saves it, forwards to n8n and then catches up from Twilio since the last stored
   message). Page loads only read the database. No scheduled outbound sends (the n8n "Freya outbound" workflow is off).
-- **Stay within Vercel Hobby limits**: daily cron only, no always-on work, short functions.
+- **Stay within Vercel Hobby limits** (monthly): 360 GB-hrs provisioned memory, 4 h active CPU, 1,000,000
+  invocations, 100 GB fast data transfer, 10 GB origin transfer; functions max 300 s, 2 GB. Daily cron only, no
+  always-on work. In Nov 2026 an always-on WhatsApp poller alone burned 371 GB-hrs and got the account paused.
 - **Cache what doesn't change** (`Cache-Control: private, max-age=31536000, immutable` for media).
 
 ## Other rules
