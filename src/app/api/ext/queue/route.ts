@@ -25,8 +25,16 @@ export async function GET(req: Request) {
       error: r.last_error?.plain ?? null, updatedAt: r.updated_at,
     };
   };
+  // Trakheesi permit applications queued from the listing page.
+  const permits = await sb<{ id: string; title_en: string | null; community: string | null; price: number | null; agent_id: string | null; permit_number: string | null; permit_request: { status: string; at?: string } }[]>(
+    `listings?workspace_id=eq.${ws}&permit_request=not.is.null&select=id,title_en,community,price,agent_id,permit_number,permit_request&order=updated_at.desc&limit=50`,
+  );
+  const permitItem = (p: (typeof permits)[number]) => ({
+    listingId: p.id, portal: "trakheesi", status: p.permit_request.status, title: p.title_en || "Untitled listing", community: p.community, price: p.price,
+    agent: p.agent_id, mine: p.agent_id === c.user.username, url: null, error: null, updatedAt: p.permit_request.at ?? "", permit: p.permit_number,
+  });
   return extJson({
-    waiting: rows.filter((r) => r.status === "queued" || r.status === "rejected").map(item),
-    done: rows.filter((r) => r.status === "live" || r.status === "submitted").slice(0, 20).map(item),
+    waiting: [...permits.filter((p) => ["waiting", "filled", "submitted"].includes(p.permit_request.status)).map(permitItem), ...rows.filter((r) => r.status === "queued" || r.status === "rejected").map(item)],
+    done: [...permits.filter((p) => p.permit_request.status === "issued").slice(0, 10).map(permitItem), ...rows.filter((r) => r.status === "live" || r.status === "submitted").slice(0, 20).map(item)],
   });
 }

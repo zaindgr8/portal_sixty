@@ -71,3 +71,34 @@ describe("reading a Trakheesi permit document", () => {
     expect(readPermit(undefined)).toBeNull();
   });
 });
+
+import { readyToApply } from "@/lib/proptech/compliance";
+describe("ready to apply on Trakheesi (DLD checklist)", () => {
+  const good = { tradeLicence: { number: "TL-1", expiry: "2027-06-01" }, brn: "54321", brnExpiry: "2027-03-01", hasTitleDeed: true, conflicts: [], formAPrice: 3_200_000, docNotes: null };
+  const l = { ...base, price: 3_200_000 };
+  it("all green with valid papers, matching documents and the Form A price", () => {
+    const r = readyToApply(l, { state: "valid" }, good, today);
+    expect(r.ok).toBe(true);
+    expect(r.items.map((i) => i.key)).toEqual(["trade_licence", "broker_card", "title_deed", "form_a", "documents_match", "price_matches"]);
+  });
+  it("blocks an expired broker card or trade licence", () => {
+    expect(readyToApply(l, { state: "valid" }, { ...good, brnExpiry: "2026-11-01" }, today).items.find((i) => i.key === "broker_card")?.ok).toBe(false);
+    expect(readyToApply(l, { state: "valid" }, { ...good, tradeLicence: { number: "TL-1", expiry: "2026-10-01" } }, today).ok).toBe(false);
+    expect(readyToApply(l, { state: "valid" }, { ...good, tradeLicence: null }, today).ok).toBe(false);
+  });
+  it("blocks missing title deed, unsigned or expired Form A", () => {
+    expect(readyToApply(l, { state: "valid" }, { ...good, hasTitleDeed: false }, today).ok).toBe(false);
+    expect(readyToApply(l, { state: "valid" }, { ...good, docNotes: "Form A appears unsigned" }, today).ok).toBe(false);
+    expect(readyToApply(l, { state: "expired" }, good, today).ok).toBe(false);
+  });
+  it("blocks mismatched documents and a price that differs from the Form A", () => {
+    const mism = readyToApply(l, { state: "valid" }, { ...good, conflicts: [{ field: "unit_number", kept: "2304", other: "2305" }] }, today);
+    expect(mism.items.find((i) => i.key === "documents_match")?.text).toMatch(/2304 vs 2305/);
+    const price = readyToApply({ ...l, price: 3_500_000 }, { state: "valid" }, good, today);
+    expect(price.items.find((i) => i.key === "price_matches")?.ok).toBe(false);
+  });
+  it("flags expiring agency papers on the compliance alerts", () => {
+    const c = complianceFor(base, { hasFormA: true, portals: none, today, prereq: { ...good, brnExpiry: "2026-11-20" } });
+    expect(c.alerts.map((a) => a.kind)).toContain("broker_card_expiring");
+  });
+});

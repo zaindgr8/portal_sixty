@@ -1,7 +1,7 @@
 // Sixty extension · popup: pair with the portal, see what's waiting to be posted, start a listing.
 const $ = (id) => document.getElementById(id);
 const send = (msg) => new Promise((res, rej) => chrome.runtime.sendMessage(msg, (r) => (r?.ok ? res(r.data) : rej(new Error(r?.error || chrome.runtime.lastError?.message || "No answer")))));
-const NAME = { propertyfinder: "Property Finder", bayut: "Bayut" };
+const NAME = { propertyfinder: "Property Finder", bayut: "Bayut", trakheesi: "Trakheesi (DLD)" };
 const aed = (n) => (n == null ? "" : `AED ${Math.round(n).toLocaleString("en-US")}`);
 
 function error(msg) { $("error").hidden = !msg; $("error").textContent = msg || ""; }
@@ -19,7 +19,7 @@ function row(item, waiting) {
   li.append(t);
   if (waiting) {
     const btn = document.createElement("button");
-    btn.textContent = `Post on ${NAME[item.portal]}`;
+    btn.textContent = item.portal === "trakheesi" ? (item.status === "submitted" ? "Add the permit number" : "Apply on Trakheesi") : `Post on ${NAME[item.portal]}`;
     btn.onclick = async () => {
       btn.disabled = true;
       try { await send({ type: "startJob", listingId: item.listingId, portal: item.portal }); window.close(); }
@@ -29,7 +29,7 @@ function row(item, waiting) {
   } else {
     const ok = document.createElement("span");
     ok.className = "ok";
-    ok.textContent = item.status === "live" ? "✓ Live" : "Submitted";
+    ok.textContent = item.portal === "trakheesi" ? `✓ Permit ${item.permit || ""}` : item.status === "live" ? "✓ Live" : "Submitted";
     li.append(ok);
   }
   return li;

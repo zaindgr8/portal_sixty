@@ -14,8 +14,26 @@ export type Stage = "form_a" | "apply" | "waiting" | "ready" | "live";
 export type DocState = "missing" | "unknown" | "valid" | "expiring" | "expired";
 export type PermitState = "none" | "applied" | "unknown" | "valid" | "expiring" | "expired";
 export interface ComplianceAlert { level: "bad" | "warn"; kind: string; text: string }
+/** One line of the "ready to apply for a Trakheesi permit" list. */
+export interface ReadyItem { key: string; label: string; ok: boolean; text: string }
+/** What the checks need besides the listing (agency papers and what the AI found in the documents). */
+export interface Prereq {
+  tradeLicence?: { number?: string; expiry?: string } | null;
+  brn?: string | null;
+  brnExpiry?: string | null;
+  hasTitleDeed?: boolean;
+  /** Legal fields where the Form A and title deed disagree (from the AI's reading). */
+  conflicts?: { field: string; kept: string; other: string }[];
+  /** The price written on the Form A, if the AI read one. */
+  formAPrice?: number | null;
+  /** The AI's notes on the documents (e.g. "unsigned", "expired"). */
+  docNotes?: string | null;
+}
+
 export interface Compliance {
   stage: Stage;
+  /** Everything Trakheesi checks, so an application isn't rejected for a missing or mismatched paper. */
+  ready: { ok: boolean; items: ReadyItem[] };
   formA: { state: DocState; number: string | null; expiry: string | null; daysLeft: number | null };
   permit: { state: PermitState; number: string | null; expiry: string | null; daysLeft: number | null; appliedAt: string | null; waitingDays: number | null };
   live: Portal[];
@@ -52,9 +70,51 @@ function expiryState(expiry: string | null, today: Date): { state: "valid" | "ex
   return { state: daysLeft < 0 ? "expired" : daysLeft <= WARN_DAYS ? "expiring" : "valid", daysLeft };
 }
 
-type L = Pick<Listing, "permit_number" | "permit_expiry" | "form_a_number" | "form_a_expiry"> & { permitAppliedAt?: string | null };
+type L = Pick<Listing, "permit_number" | "permit_expiry" | "form_a_number" | "form_a_expiry"> & Partial<Pick<Listing, "price">> & { permitAppliedAt?: string | null };
 
-export function complianceFor(l: L, o: { hasFormA: boolean; portals: { portal: Portal; status: PortalStatus }[]; today?: Date }): Compliance {
+const LEGAL = new Set(["unit_number", "size_sqft", "building", "community", "property_type", "plot_sqft"]);
+const FIELD_NAME: Record<string, string> = { unit_number: "unit number", size_sqft: "size", building: "building", community: "community", property_type: "property type", plot_sqft: "plot size" };
+const aed = (n: number) => `AED ${Math.round(n).toLocaleString("en-US")}`;
+
+/** The papers Trakheesi asks for and the mistakes that get applications rejected (the DLD checklist). */
+export function readyToApply(l: L, formA: { state: DocState }, p: Prereq, today = new Date()): { ok: boolean; items: ReadyItem[] } {
+  const items: ReadyItem[] = [];
+  const tl = p.tradeLicence ?? {};
+  const tlDays = daysUntil(tl.expiry, today);
+  items.push(!tl.number
+    ? { key: "trade_licence", label: "Valid trade licence", ok: false, text: "Add the agency's trade licence number and expiry in Portal Settings." }
+    : tlDays !== null && tlDays < 0
+      ? { key: "trade_licence", label: "Valid trade licence", ok: false, text: `The trade licence expired on ${fmt(tl.expiry ?? null)}. Renew it before applying.` }
+      : { key: "trade_licence", label: "Valid trade licence", ok: true, text: tlDays === null ? "Add its expiry in Portal Settings so Sixty can warn you." : `Valid until ${fmt(tl.expiry ?? null)}.` });
+  const bd = daysUntil(p.brnExpiry, today);
+  items.push(!p.brn
+    ? { key: "broker_card", label: "Active broker card", ok: false, text: "Add the agent's BRN (broker card number)." }
+    : bd !== null && bd < 0
+      ? { key: "broker_card", label: "Active broker card", ok: false, text: `The broker card (BRN ${p.brn}) expired on ${fmt(p.brnExpiry ?? null)}. DLD rejects applications with an expired card.` }
+      : { key: "broker_card", label: "Active broker card", ok: true, text: bd === null ? `BRN ${p.brn}. Add the card's expiry in Portal Settings so Sixty can warn you.` : `BRN ${p.brn}, valid until ${fmt(p.brnExpiry ?? null)}.` });
+  items.push(p.hasTitleDeed
+    ? { key: "title_deed", label: "Title deed (or Oqood)", ok: true, text: "Uploaded." }
+    : { key: "title_deed", label: "Title deed (or Oqood)", ok: false, text: "Upload the title deed (or the Oqood for off-plan)." });
+  const unsigned = /unsigned|not signed|no signature/i.test(p.docNotes ?? "");
+  items.push(formA.state === "missing"
+    ? { key: "form_a", label: "Signed Form A", ok: false, text: "Upload the Form A signed by the owner." }
+    : formA.state === "expired"
+      ? { key: "form_a", label: "Signed Form A", ok: false, text: "The Form A has expired. Get a new one signed." }
+      : unsigned
+        ? { key: "form_a", label: "Signed Form A", ok: false, text: "The AI thinks the Form A isn't signed. Check it, and upload the signed copy." }
+        : { key: "form_a", label: "Signed Form A", ok: true, text: formA.state === "unknown" ? "Uploaded. Add its expiry date." : "Uploaded and valid." });
+  const clash = (p.conflicts ?? []).filter((c) => LEGAL.has(c.field));
+  items.push(clash.length
+    ? { key: "documents_match", label: "Documents match", ok: false, text: `The documents disagree on ${clash.map((c) => `${FIELD_NAME[c.field] ?? c.field} (${c.kept} vs ${c.other})`).join(", ")}. Mismatched papers are a common reason for rejection.` }
+    : { key: "documents_match", label: "Documents match", ok: true, text: "Form A and title deed agree." });
+  const fp = p.formAPrice ?? null, lp = l.price ?? null;
+  items.push(fp && lp && Math.abs(lp - fp) / fp > 0.005
+    ? { key: "price_matches", label: "Price matches the Form A", ok: false, text: `The listing says ${aed(lp)} but the Form A says ${aed(fp)}. An incorrect price can get the listing removed; use the Form A price or get an updated Form A.` }
+    : { key: "price_matches", label: "Price matches the Form A", ok: true, text: fp ? `${aed(fp)}, as on the Form A.` : "No Form A price to compare." });
+  return { ok: items.every((i) => i.ok), items };
+}
+
+export function complianceFor(l: L, o: { hasFormA: boolean; portals: { portal: Portal; status: PortalStatus }[]; today?: Date; prereq?: Prereq }): Compliance {
   const today = o.today ?? new Date();
   const alerts: ComplianceAlert[] = [];
   const live = o.portals.filter((p) => p.status === "live" || p.status === "submitted").map((p) => p.portal);
@@ -95,9 +155,18 @@ export function complianceFor(l: L, o: { hasFormA: boolean; portals: { portal: P
   const formAOk = formAState === "valid" || formAState === "expiring" || formAState === "unknown";
   const stage: Stage = permitOk ? (live.length ? "live" : "ready") : !formAOk ? "form_a" : permitState === "applied" ? "waiting" : "apply";
 
+  // Agency papers: a lapsed trade licence or broker card stops every new permit.
+  const p = o.prereq ?? {};
+  const tlDays = daysUntil(p.tradeLicence?.expiry, today), bdDays = daysUntil(p.brnExpiry, today);
+  if (tlDays !== null && tlDays < 0) alerts.push({ level: "bad", kind: "trade_licence_expired", text: `The agency's trade licence expired on ${fmt(p.tradeLicence?.expiry ?? null)}. Trakheesi won't issue permits until it's renewed.` });
+  else if (tlDays !== null && tlDays <= WARN_DAYS) alerts.push({ level: "warn", kind: "trade_licence_expiring", text: `The agency's trade licence expires ${inDays(tlDays)} (${fmt(p.tradeLicence?.expiry ?? null)}).` });
+  if (bdDays !== null && bdDays < 0) alerts.push({ level: "bad", kind: "broker_card_expired", text: `The agent's broker card expired on ${fmt(p.brnExpiry ?? null)}. Renew it before applying for permits.` });
+  else if (bdDays !== null && bdDays <= WARN_DAYS) alerts.push({ level: "warn", kind: "broker_card_expiring", text: `The agent's broker card expires ${inDays(bdDays)} (${fmt(p.brnExpiry ?? null)}).` });
+
   const level = alerts.some((a) => a.level === "bad") ? "bad" : alerts.length ? "warn" : "ok";
   return {
     stage,
+    ready: readyToApply(l, { state: formAState }, p, today),
     formA: { state: formAState, number: l.form_a_number ?? null, expiry: l.form_a_expiry ?? null, daysLeft: fa.daysLeft },
     permit: { state: permitState, number: l.permit_number ?? null, expiry: l.permit_expiry ?? null, daysLeft: pe.daysLeft, appliedAt: l.permitAppliedAt ?? null, waitingDays },
     live, alerts, level,

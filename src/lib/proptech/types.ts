@@ -107,6 +107,8 @@ export interface Listing {
   approvedBy: string | null;
   /** When the agent said they applied for the Trakheesi permit (compliance tracking). */
   permitAppliedAt?: string | null;
+  /** Trakheesi application through the Chrome extension. */
+  permitRequest?: PermitRequest | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -203,9 +205,13 @@ export interface PortalConnectionView {
   lastFeedError?: string | null;
   defaults: PortalDefaults;
 }
+export interface PermitRequest { status: "waiting" | "filled" | "submitted" | "issued"; by?: string; at?: string; page?: string }
+
 export interface PortalDefaults {
   orn?: string;
-  agents?: Record<string, { brn?: string; portalAgentId?: string; name?: string; email?: string; phone?: string }>;
+  /** Agency trade licence (Trakheesi needs a valid one). */
+  tradeLicence?: { number?: string; expiry?: string };
+  agents?: Record<string, { brn?: string; brnExpiry?: string; portalAgentId?: string; name?: string; email?: string; phone?: string }>;
   mock?: { rejectFirst?: boolean; delayMs?: number };
 }
 

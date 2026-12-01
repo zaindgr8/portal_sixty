@@ -5,6 +5,7 @@ import {
 } from "./store";
 import { portalMethodOptions, resolveMethod, validateFor } from "./publish";
 import { complianceFor } from "./compliance";
+import { prereqFor } from "./compliance-data";
 import { FIELD_LABEL } from "./validate";
 import { PROPERTY_TYPE_LABEL, type Listing, type ListingBundle, type OwnerPii, type Portal } from "./types";
 import type { Ctx } from "./access";
@@ -36,7 +37,10 @@ export async function loadBundle(c: Ctx, id: string): Promise<ListingBundle | nu
     inputs: { agentNotes: String(inputs.agent_notes ?? ""), voiceTranscript: String(inputs.voice_transcript ?? "") },
     owner: c.admin ? owner : maskOwner(owner), ownerMasked: !c.admin,
     portals, connectedPortals: connected, methods, methodOptions: methodOpts.options, validation,
-    compliance: complianceFor(listing, { hasFormA: mediaRows.some((r) => r.kind === "form_a" && !r.removed), portals }), events, audit: auditLog, usage, canAdmin: c.admin,
+    compliance: complianceFor(listing, {
+      hasFormA: mediaRows.some((r) => r.kind === "form_a" && !r.removed), portals,
+      prereq: prereqFor(listing, { conns, media: mediaRows, extraction: (inputs.extraction_raw as Parameters<typeof prereqFor>[1]["extraction"]) ?? null }),
+    }), events, audit: auditLog, usage, canAdmin: c.admin,
   };
 }
 

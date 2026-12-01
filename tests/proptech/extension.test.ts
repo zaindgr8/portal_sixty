@@ -69,7 +69,23 @@ describe('extension autopilot rules', () => {
     for (const p of Object.values(cfg.portals) as { fields: Record<string, { kind?: string; options?: Record<string, string[]> }> }[]) {
       for (const k of ['price', 'size_sqft', 'unit_number', 'title_en', 'description_en']) expect(p.fields[k]?.kind === 'choice' || Boolean(p.fields[k]?.options)).toBe(false);
       expect(p.fields.location.kind).toBe('location');
-      expect(p.fields.purpose.options?.sale.length).toBeGreaterThan(0);
+      expect((p.fields.purpose ?? p.fields.permit_type).options?.sale.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('extension never pays', () => {
+  const core = require('../../extension/fill-core.js');
+  const cfg = require('../../mappings/extension.json');
+  it('treats payment buttons as the end of the form and never as Next', () => {
+    for (const t of ['pay now', 'proceed to payment', 'checkout', 'pay fees']) expect(core.NEVER.test(t)).toBe(true);
+    for (const t of ['next', 'continue']) expect(core.NEVER.test(t)).toBe(false);
+    expect(core.SUBMIT.test('pay')).toBe(true);
+  });
+  it('has Trakheesi fill rules on the DLD site, with no owner fields', () => {
+    const t = cfg.portals.trakheesi;
+    expect(t.hosts).toContain('dubailand.gov.ae');
+    expect(Object.keys(t.fields).some((k) => /owner|emirates|passport/.test(k))).toBe(false);
+    expect(t.fields.permit_type.options.rent).toContain('Rent');
   });
 });

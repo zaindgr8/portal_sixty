@@ -270,3 +270,6 @@ alter function public.proptech_claim_jobs(integer, integer) set search_path = pu
 
 -- Compliance tracking: when the agent applied for the Trakheesi permit (added Nov 2026).
 alter table public.listings add column if not exists permit_applied_at timestamptz;
+
+-- Trakheesi application through the Chrome extension (added Dec 2026).
+alter table public.listings add column if not exists permit_request jsonb;

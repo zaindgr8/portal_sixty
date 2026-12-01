@@ -54,6 +54,7 @@
     const st = await send({ type: "state" }).catch(() => null);
     if (!st?.me) return render(); // not paired: stay hidden
     state.cfg = st.config;
+    state.portalUrl = st.portalUrl;
     state.portal = portalOfHost(st.config);
     if (!state.portal) return;
     if (st.job && st.job.portal === state.portal) {
@@ -135,6 +136,15 @@
     render();
   }
 
+  async function permitEvent(data, okMsg, finish) {
+    try {
+      await send({ type: "report", listingId: state.job.listingId, portal: "trakheesi", data: { ...data, page: location.href } });
+      if (finish) { await send({ type: "clearJob" }); state.done = true; }
+      state.msg = okMsg;
+    } catch (e) { state.msg = e.message; }
+    render();
+  }
+
   async function posted(url) {
     try {
       await send({ type: "report", listingId: state.job.listingId, portal: state.portal, data: { event: "posted", url, page: location.href } });
@@ -177,9 +187,16 @@
       body.append(el("div", { class: "row" }, run));
       const one = el("button", { onclick: fillNow }, "This page only");
       if (state.running) one.disabled = true;
+      const permit = state.portal === "trakheesi";
       body.append(el("div", { class: "row" },
         one,
-        el("button", { onclick: (e) => addPhotos(e.currentTarget) }, `Add ${s.photos.length} photos`)));
+        permit ? null : el("button", { onclick: (e) => addPhotos(e.currentTarget) }, `Add ${s.photos.length} photos`)));
+      if (permit) {
+        // Owner documents never pass through the extension: the agent uploads them from the listing's bundle.
+        const docs = el("p", { class: "msg" }, `Upload these yourself on DLD: ${(s.documents || []).join(", ")}. `);
+        docs.append(el("a", { href: `${state.portalUrl || ""}${s.bundleUrl || ""}`, target: "_blank" }, "Download bundle"));
+        body.append(docs);
+      }
       const filled = new Set(state.result?.filled || []);
       const list = el("ul");
       for (const f of s.fields) {
@@ -191,9 +208,19 @@
           el("button", { onclick: (e) => { navigator.clipboard.writeText(f.value); e.currentTarget.textContent = "Copied"; } }, "Copy")));
       }
       body.append(list);
-      const url = el("input", { placeholder: "Link of the new listing (after you submit)", value: "" });
-      body.append(el("div", { style: "margin-top:10px" }, el("p", { class: "msg" }, "After you press the portal's Submit button:"), url,
-        el("button", { class: "primary", style: "width:100%", onclick: () => posted(url.value.trim() || location.href) }, "I've submitted it")));
+      if (permit) {
+        const num = el("input", { placeholder: "Permit number (when DLD issues it)", value: "" });
+        const exp = el("input", { type: "date", title: "Permit expiry", value: "" });
+        body.append(el("div", { style: "margin-top:10px" },
+          el("p", { class: "msg" }, "Sixty never pays. Check the form, pay the DLD fee and submit, then:"),
+          el("button", { style: "width:100%;margin-bottom:8px", onclick: () => permitEvent({ event: "submitted" }, "Recorded: applied on Trakheesi. Sixty shows it as waiting for the permit.") }, "I've submitted & paid"),
+          num, exp,
+          el("button", { class: "primary", style: "width:100%", onclick: () => permitEvent({ event: "permit", permit: num.value.trim(), expiry: exp.value }, "Permit saved in Sixty. Publishing is unlocked for this listing.", true) }, "Save permit number")));
+      } else {
+        const url = el("input", { placeholder: "Link of the new listing (after you submit)", value: "" });
+        body.append(el("div", { style: "margin-top:10px" }, el("p", { class: "msg" }, "After you press the portal's Submit button:"), url,
+          el("button", { class: "primary", style: "width:100%", onclick: () => posted(url.value.trim() || location.href) }, "I've submitted it")));
+      }
     }
     wrap.append(el("div", { class: "card" }, head, body));
   }

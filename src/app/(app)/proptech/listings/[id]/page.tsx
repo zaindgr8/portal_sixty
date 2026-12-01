@@ -303,6 +303,14 @@ function Permit({ b, saveField, setError, reload }: { b: ListingBundle; saveFiel
     } catch (e) { setError(e instanceof Error ? e.message : 'Copy failed'); }
   };
   const markApplied = (applied: boolean) => api(`/api/proptech/listings/${l.id}/permit`, { method: 'POST', json: { applied } }).then(reload).catch((e: Error) => setError(e.message));
+  const request = (action: 'request' | 'cancel') => api(`/api/proptech/listings/${l.id}/permit`, { method: 'POST', json: { action } }).then(reload).catch((e: Error) => setError(e.message));
+  const req = l.permitRequest;
+  const REQ_TEXT: Record<string, string> = {
+    waiting: 'Waiting in the Sixty Chrome extension. Open it and press Apply on Trakheesi.',
+    filled: 'Filled on DLD by the extension. Upload the documents, pay the fee and submit there.',
+    submitted: 'Submitted on Trakheesi. DLD usually issues the permit within about 2 working days: save the number in the extension or upload the permit here.',
+    issued: 'Permit issued and saved.',
+  };
   // Upload the permit PDF or screenshot; the AI reads its number and expiry (anything you typed stays).
   const uploadPermit = async (files: FileList | null) => {
     const f = files?.[0];
@@ -334,12 +342,38 @@ function Permit({ b, saveField, setError, reload }: { b: ListingBundle; saveFiel
           {c.alerts.map((a, k) => <li key={k} className={`flex gap-1.5 rounded-lg px-2.5 py-2 text-xs ${a.level === 'bad' ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn'}`}><AlertTriangle size={13} className="mt-0.5 shrink-0" />{a.text}</li>)}
         </ul>
       )}
+      {!l.permit_number && (
+        <div className="mb-3 rounded-xl border border-line p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-3">Ready to apply on Trakheesi</p>
+          <ul className="space-y-1.5 text-sm">
+            {c.ready.items.map((i) => (
+              <li key={i.key} className="flex gap-2">
+                {i.ok ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-ok" /> : <XCircle size={15} className="mt-0.5 shrink-0 text-bad" />}
+                <span><span className="font-medium">{i.label}</span><span className="block text-xs text-ink-3">{i.text}</span></span>
+              </li>
+            ))}
+          </ul>
+          {req && req.status !== 'issued'
+            ? (
+              <div className="mt-3 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
+                {REQ_TEXT[req.status]}
+                <button className="ml-1 font-semibold underline" onClick={() => request('cancel')}>Cancel</button>
+              </div>
+            )
+            : (
+              <button className="btn btn-primary mt-3 w-full" disabled={!c.ready.ok} onClick={() => request('request')} title={c.ready.ok ? '' : 'Fix the red items first'}>
+                <Send size={15} />Apply with the Chrome extension
+              </button>
+            )}
+          <p className="mt-2 text-[11px] text-ink-3">The extension fills the DLD form; you upload the title deed and Form A (Download bundle below), pay the fee and submit. Only DLD issues the number.</p>
+        </div>
+      )}
       {(['permit_number', 'permit_expiry', 'agency_orn', 'agent_brn'] as ListingField[]).map((f) => <FieldRow key={f} l={l} f={f} required={required} media={b.media} onSave={saveField} />)}
       <input ref={permitInput} type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => { uploadPermit(e.target.files); e.target.value = ''; }} />
       <div className="mt-2 grid gap-2">
-        {(c.stage === 'apply' || c.stage === 'waiting') && (
+        {(c.stage === 'apply' || c.stage === 'waiting') && !req && (
           c.stage === 'apply'
-            ? <button className="btn btn-primary" onClick={() => markApplied(true)}><Send size={15} />I&apos;ve applied on Trakheesi</button>
+            ? <button className="btn" onClick={() => markApplied(true)}><Send size={15} />I&apos;ve applied on Trakheesi myself</button>
             : <button className="btn btn-ghost text-xs" onClick={() => markApplied(false)}>Not applied yet (undo)</button>
         )}
         <button className="btn" disabled={Boolean(uploading)} onClick={() => permitInput.current?.click()}>{uploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}{uploading || 'Upload permit (AI reads it)'}</button>

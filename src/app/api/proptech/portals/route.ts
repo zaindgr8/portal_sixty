@@ -8,6 +8,8 @@ import { PORTALS, type Portal, type PortalDefaults } from "@/lib/proptech/types"
 
 export const dynamic = "force-dynamic";
 
+const isoDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+
 // Portal Settings (agency admins only). Credentials go in encrypted and never come back out.
 export const GET = handle(async (req: Request) => {
   const c = await guard(req, { admin: true });
@@ -38,11 +40,12 @@ export const PUT = handle(async (req: Request) => {
   if (b.defaults) {
     const d = b.defaults;
     const agents = Object.fromEntries(Object.entries(d.agents ?? {}).slice(0, 200).map(([u, a]) => [u.slice(0, 60), {
-      brn: a.brn?.replace(/\D/g, "").slice(0, 7) || undefined, portalAgentId: a.portalAgentId?.slice(0, 60) || undefined,
+      brn: a.brn?.replace(/\D/g, "").slice(0, 7) || undefined, brnExpiry: isoDate(a.brnExpiry), portalAgentId: a.portalAgentId?.slice(0, 60) || undefined,
       name: a.name?.slice(0, 80) || undefined, email: a.email?.slice(0, 120) || undefined, phone: a.phone?.slice(0, 30) || undefined,
     }]));
     patch.defaults = {
       ...(current?.defaults ?? {}), orn: d.orn?.replace(/\D/g, "").slice(0, 7) || undefined, agents,
+      ...(d.tradeLicence !== undefined ? { tradeLicence: { number: d.tradeLicence?.number?.trim().slice(0, 40) || undefined, expiry: isoDate(d.tradeLicence?.expiry) } } : {}),
       ...(d.mock ? { mock: { rejectFirst: Boolean(d.mock.rejectFirst), delayMs: Math.min(5000, Math.max(0, Number(d.mock.delayMs ?? 800))) } } : {}),
     };
   }

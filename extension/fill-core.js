@@ -42,7 +42,9 @@
   /** Fewer matches than this on the first step and the page isn't a listing form (e.g. the portal's home page). */
   const MIN_MATCHES = 3;
   const NEXT = /^(next|continue|save (and|&) continue|proceed|next step|go to next)\b/;
-  const SUBMIT = /^(submit|publish|post( listing| property| ad)?|list (my |this )?property|send|finish|done|confirm|go live)\b/;
+  const SUBMIT = /^(submit|publish|post( listing| property| ad)?|list (my |this )?property|send|finish|done|confirm|go live|pay|make payment|proceed to pay(ment)?|checkout)\b/;
+  /** Buttons Sixty never presses: anything that pays (DLD fees, portal credits). */
+  const NEVER = /\b(pay|payment|checkout|fees?|purchase|buy credits?)\b/;
 
   function visible(el) {
     if (!el.getBoundingClientRect) return false;
@@ -317,7 +319,9 @@
       }
       onStep?.({ step: steps + 1, filled: filledAll.length, photos: photosAdded });
       await sleep(500);
-      const next = findButton(doc, NEXT);
+      const nextBtn = findButton(doc, NEXT);
+      // "Proceed to payment" counts as the end: the agent pays and submits.
+      const next = nextBtn && NEVER.test(norm(nextBtn.innerText || nextBtn.value || nextBtn.textContent)) ? null : nextBtn;
       const submit = findButton(doc, SUBMIT);
       if (!next) return { status: submit ? "ready_to_submit" : "end", steps: steps + 1, filled: filledAll, photos: photosAdded, submit, missing: r.missing };
       if (isDisabled(next)) return { status: "blocked", steps: steps + 1, filled: filledAll, photos: photosAdded, missing: r.missing };
@@ -333,7 +337,7 @@
     return fillStep(doc, portalRules, values, new Set(), { guard: true });
   }
 
-  const api = { norm, describe, findControl, setValue, chooseOption, candidatesFor, matches, fillStep, fillPage, autopilot, attachPhotos, isSearchControl, MIN_MATCHES, NEXT, SUBMIT };
+  const api = { norm, describe, findControl, setValue, chooseOption, candidatesFor, matches, fillStep, fillPage, autopilot, attachPhotos, isSearchControl, MIN_MATCHES, NEXT, SUBMIT, NEVER };
   root.SixtyFill = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

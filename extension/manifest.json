@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Sixty Auto Listing",
   "short_name": "Sixty",
-  "version": "0.2.0",
-  "description": "Posts your Sixty listings to Property Finder and Bayut from your own Chrome: fills the portal's form and photos, you check and submit.",
+  "version": "0.3.0",
+  "description": "Posts your Sixty listings to Property Finder and Bayut, and fills Trakheesi permit applications, from your own Chrome. You check, pay and submit.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
@@ -29,7 +29,8 @@
     "https://*.propertyfinder.ae/*",
     "https://*.propertyfinder.com/*",
     "https://*.bayut.com/*",
-    "https://*.dubizzle.com/*"
+    "https://*.dubizzle.com/*",
+    "https://*.dubailand.gov.ae/*"
   ],
   "content_scripts": [
     {
@@ -37,7 +38,8 @@
         "https://*.propertyfinder.ae/*",
         "https://*.propertyfinder.com/*",
         "https://*.bayut.com/*",
-        "https://*.dubizzle.com/*"
+        "https://*.dubizzle.com/*",
+        "https://*.dubailand.gov.ae/*"
       ],
       "js": [
         "fill-core.js",

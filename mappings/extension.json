@@ -1,6 +1,6 @@
 {
   "_readme": "Fill rules for the Sixty Chrome extension, served live from /api/ext/config, so editing this file changes every installed extension without a new release. For each portal: where agents add a listing, and how to find each field on that page (CSS selectors first, then visible label text). Labels below are a first pass from the public field names. Tighten them with real selectors once someone opens the actual PF Expert / Bayut add-listing forms (Chrome DevTools → right-click a field → Copy selector).",
-  "version": 3,
+  "version": 4,
   "portals": {
     "propertyfinder": {
       "name": "Property Finder",
@@ -628,6 +628,188 @@
         }
       },
       "addListingHint": "Bayut Profolio → Add Listing"
+    },
+    "trakheesi": {
+      "name": "Trakheesi (DLD)",
+      "hosts": [
+        "dubailand.gov.ae"
+      ],
+      "startUrl": "https://dubailand.gov.ae/en/eservices/real-estate-permit-application/",
+      "addListingHint": "MyDLD (sign in with your broker account) → Trakheesi → apply for a real estate advertising permit",
+      "successUrlPattern": null,
+      "fields": {
+        "permit_type": {
+          "kind": "choice",
+          "labels": [
+            "permit type",
+            "advertisement type",
+            "purpose",
+            "listing type",
+            "transaction type"
+          ],
+          "options": {
+            "sale": [
+              "Sale",
+              "For Sale",
+              "Sell"
+            ],
+            "rent": [
+              "Rent",
+              "For Rent",
+              "Lease",
+              "Leasing"
+            ]
+          }
+        },
+        "property_type": {
+          "kind": "choice",
+          "labels": [
+            "property type",
+            "unit type",
+            "property usage"
+          ],
+          "options": {
+            "apartment": [
+              "Apartment",
+              "Flat"
+            ],
+            "villa": [
+              "Villa"
+            ],
+            "townhouse": [
+              "Townhouse"
+            ],
+            "penthouse": [
+              "Penthouse"
+            ],
+            "duplex": [
+              "Duplex"
+            ],
+            "hotel_apartment": [
+              "Hotel Apartment",
+              "Hotel & Hotel Apartment"
+            ],
+            "land": [
+              "Land",
+              "Plot"
+            ],
+            "office": [
+              "Office",
+              "Office Space"
+            ],
+            "retail": [
+              "Retail",
+              "Shop"
+            ],
+            "warehouse": [
+              "Warehouse"
+            ],
+            "full_building": [
+              "Whole Building",
+              "Building"
+            ],
+            "bulk_units": [
+              "Bulk Units",
+              "Bulk Sale Units"
+            ]
+          }
+        },
+        "location": {
+          "kind": "location",
+          "labels": [
+            "community",
+            "area",
+            "project",
+            "location",
+            "master community"
+          ]
+        },
+        "building": {
+          "kind": "text",
+          "labels": [
+            "building",
+            "building name",
+            "tower"
+          ]
+        },
+        "unit_number": {
+          "kind": "text",
+          "labels": [
+            "unit number",
+            "unit no",
+            "property number",
+            "flat number"
+          ]
+        },
+        "floor": {
+          "kind": "text",
+          "labels": [
+            "floor",
+            "floor number"
+          ]
+        },
+        "size_sqft": {
+          "kind": "text",
+          "labels": [
+            "size",
+            "area",
+            "area (sqft)",
+            "built-up area",
+            "property size"
+          ]
+        },
+        "bedrooms": {
+          "kind": "choice",
+          "labels": [
+            "bedrooms",
+            "rooms",
+            "no. of bedrooms"
+          ],
+          "options": {
+            "0": [
+              "Studio",
+              "0"
+            ]
+          }
+        },
+        "price": {
+          "kind": "text",
+          "labels": [
+            "price",
+            "amount",
+            "price (aed)",
+            "rent amount",
+            "property value"
+          ]
+        },
+        "agency_orn": {
+          "kind": "text",
+          "labels": [
+            "orn",
+            "office registration number",
+            "office number",
+            "company number"
+          ]
+        },
+        "trade_licence": {
+          "kind": "text",
+          "labels": [
+            "trade license",
+            "trade licence",
+            "license number",
+            "licence number"
+          ]
+        },
+        "agent_brn": {
+          "kind": "text",
+          "labels": [
+            "brn",
+            "broker number",
+            "broker registration number",
+            "broker card"
+          ]
+        }
+      }
     }
   }
 }

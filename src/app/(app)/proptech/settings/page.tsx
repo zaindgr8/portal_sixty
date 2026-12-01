@@ -25,7 +25,7 @@ export default function PortalSettingsPage() {
   const get = (p: string) => v.portals.find((x) => x.portal === p)!;
   const pf = get('propertyfinder'), bayut = get('bayut'), mock = get('mock');
   // ORN and agent numbers are agency-wide; we keep them on every connection row so each adapter has them.
-  const defaults: PortalDefaults = { orn: pf.defaults.orn ?? bayut.defaults.orn ?? mock.defaults.orn, agents: { ...mock.defaults.agents, ...bayut.defaults.agents, ...pf.defaults.agents } };
+  const defaults: PortalDefaults = { orn: pf.defaults.orn ?? bayut.defaults.orn ?? mock.defaults.orn, tradeLicence: pf.defaults.tradeLicence ?? bayut.defaults.tradeLicence ?? mock.defaults.tradeLicence, agents: { ...mock.defaults.agents, ...bayut.defaults.agents, ...pf.defaults.agents } };
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 md:px-8">
@@ -123,14 +123,24 @@ function FeedUrl({ url }: { url: string }) {
 
 function Numbers({ defaults, agents, onSave }: { defaults: PortalDefaults; agents: Agent[]; onSave: (d: PortalDefaults) => void }) {
   const [orn, setOrn] = useState(defaults.orn ?? '');
+  const [tl, setTl] = useState(defaults.tradeLicence ?? {});
   const [map, setMap] = useState(defaults.agents ?? {});
   return (
     <section className="card mb-4 p-4 md:p-5">
       <h2 className="mb-1 flex items-center gap-2 font-semibold"><Users size={16} className="text-brand" />Agency &amp; agents</h2>
       <p className="mb-3 text-sm text-ink-2">Filled in on every new listing. Contact details here are what portals show buyers.</p>
-      <label className="mb-3 block text-xs font-medium text-ink-2">Agency ORN (RERA office number)
-        <input className="input mt-1 sm:w-48" inputMode="numeric" value={orn} onChange={(e) => setOrn(e.target.value.replace(/\D/g, ''))} />
-      </label>
+      <div className="mb-3 grid gap-2 sm:grid-cols-3">
+        <label className="block text-xs font-medium text-ink-2">Agency ORN (RERA office number)
+          <input className="input mt-1" inputMode="numeric" value={orn} onChange={(e) => setOrn(e.target.value.replace(/\D/g, ''))} />
+        </label>
+        <label className="block text-xs font-medium text-ink-2">Trade licence number
+          <input className="input mt-1" value={tl.number ?? ''} onChange={(e) => setTl({ ...tl, number: e.target.value.trim() })} />
+        </label>
+        <label className="block text-xs font-medium text-ink-2">Trade licence expiry
+          <input className="input mt-1" type="date" value={tl.expiry ?? ''} onChange={(e) => setTl({ ...tl, expiry: e.target.value })} />
+        </label>
+      </div>
+      <p className="mb-3 text-xs text-ink-3">Trakheesi only accepts applications with a valid trade licence and an active broker card. Sixty warns you 14 days before either expires.</p>
       <ul className="space-y-2">
         {agents.map((a) => {
           const m = map[a.username] ?? {};
@@ -138,8 +148,9 @@ function Numbers({ defaults, agents, onSave }: { defaults: PortalDefaults; agent
           return (
             <li key={a.username} className="rounded-xl border border-line p-2.5">
               <p className="mb-1.5 text-sm font-medium">{a.name} <span className="text-xs font-normal text-ink-3">{a.username}</span></p>
-              <div className="grid gap-2 sm:grid-cols-4">
+              <div className="grid gap-2 sm:grid-cols-5">
                 <input className="input" placeholder="BRN" inputMode="numeric" value={m.brn ?? ''} onChange={(e) => set('brn', e.target.value.replace(/\D/g, ''))} aria-label={`${a.name} BRN`} />
+                <input className="input" type="date" title="Broker card expiry" value={m.brnExpiry ?? ''} onChange={(e) => set('brnExpiry', e.target.value)} aria-label={`${a.name} broker card expiry`} />
                 <input className="input" placeholder="Phone shown to buyers" value={m.phone ?? ''} onChange={(e) => set('phone', e.target.value)} aria-label={`${a.name} phone`} />
                 <input className="input" placeholder="Email shown to buyers" value={m.email ?? ''} onChange={(e) => set('email', e.target.value)} aria-label={`${a.name} email`} />
                 <input className="input" placeholder="PF user ID" value={m.portalAgentId ?? ''} onChange={(e) => set('portalAgentId', e.target.value)} aria-label={`${a.name} Property Finder user ID`} />
@@ -148,7 +159,7 @@ function Numbers({ defaults, agents, onSave }: { defaults: PortalDefaults; agent
           );
         })}
       </ul>
-      <button className="btn btn-primary mt-3" onClick={() => onSave({ orn, agents: map })}><Save size={15} />Save numbers</button>
+      <button className="btn btn-primary mt-3" onClick={() => onSave({ orn, tradeLicence: tl, agents: map })}><Save size={15} />Save numbers</button>
     </section>
   );
 }
