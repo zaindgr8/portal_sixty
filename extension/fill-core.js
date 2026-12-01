@@ -281,6 +281,56 @@
     input.dispatchEvent(new Event("change", { bubbles: true }));
     return { ok: true, count: dt.files.length, single: !input.multiple };
   }
+  /** Which upload box takes which document: the box's own label decides ("Title deed", "Form A / NOC"…). */
+  const DOC_LABELS = {
+    title_deed: ["title deed", "ownership", "property document", "oqood"], oqood: ["oqood", "title deed", "ownership", "property document"],
+    form_a: ["form a", "authori", "agreement", "noc", "listing contract", "contract a"],
+  };
+  /**
+   * Put documents into the page's document upload boxes, each into the box whose label names it; a single
+   * box that takes several files gets them all. Returns what went where and what's left for the agent.
+   */
+  function attachDocuments(doc, files) {
+    const inputs = [...doc.querySelectorAll("input[type=file]")].filter((i) => !i.accept || /pdf|image|\*/i.test(i.accept));
+    if (!inputs.length) return { ok: false, placed: [], left: files.map((f) => f.kind) };
+    const placed = [], used = new Set();
+    for (const f of files) {
+      const want = DOC_LABELS[f.kind] || [];
+      const box = inputs.find((i) => !used.has(i) && want.some((w) => describe(i, doc).includes(w)));
+      if (box) {
+        const dt = new DataTransfer(); dt.items.add(f.file); box.files = dt.files;
+        box.dispatchEvent(new Event("input", { bubbles: true })); box.dispatchEvent(new Event("change", { bubbles: true }));
+        used.add(box); placed.push(f.kind);
+      }
+    }
+    const rest = files.filter((f) => !placed.includes(f.kind));
+    const multi = inputs.find((i) => !used.has(i) && i.multiple);
+    if (rest.length && multi) {
+      const dt = new DataTransfer(); for (const f of rest) dt.items.add(f.file); multi.files = dt.files;
+      multi.dispatchEvent(new Event("input", { bubbles: true })); multi.dispatchEvent(new Event("change", { bubbles: true }));
+      placed.push(...rest.map((f) => f.kind));
+    }
+    return { ok: placed.length > 0, placed, left: files.map((f) => f.kind).filter((k) => !placed.includes(k)) };
+  }
+
+  /**
+   * An issued permit on a DLD page: "Permit Number: 71234567", "رقم التصريح", plus its expiry if shown.
+   * Only reads text; the panel asks the agent to confirm before saving it.
+   */
+  function findPermit(text) {
+    const t = String(text || "").replace(/\s+/g, " ");
+    const num = t.match(/(?:permit\s*(?:no\.?|number|#)|trakheesi\s*(?:no\.?|number)|advertis\w*\s*permit\s*(?:no\.?|number)?|رقم\s*التصريح)\s*[:：-]?\s*([A-Za-z0-9][A-Za-z0-9-]{3,29})/i);
+    if (!num || !/\d/.test(num[1])) return null;
+    const exp = t.match(/(?:expir\w*|valid\s*(?:until|till|to)|end\s*date|تاريخ\s*الانتهاء)\s*(?:date)?\s*[:：-]?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})/i);
+    let expiry = null;
+    if (exp) {
+      const v = exp[1];
+      if (/^\d{4}-/.test(v)) expiry = v;
+      else { const [d, m, y] = v.split(/[/.-]/); expiry = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`; }
+    }
+    return { number: num[1], expiry };
+  }
+
   const hasPhotoInput = (doc) => [...doc.querySelectorAll('input[type=file]')].some((i) => !i.accept || /image|jpe?g|png/i.test(i.accept));
 
   /** Buttons the portal uses to move on or to finish. Our own panel lives in a shadow root, so it's never matched. */
@@ -303,7 +353,8 @@
    * (or when the portal won't go on without something we don't have). Never presses Submit.
    * `getPhotos` loads the listing's photos only when a photo box appears. `onStep` reports progress.
    */
-  async function autopilot(doc, portalRules, values, { getPhotos, onStep, maxSteps = 12 } = {}) {
+  async function autopilot(doc, portalRules, values, { getPhotos, getDocuments, onStep, maxSteps = 12 } = {}) {
+    let docs = null, docsPlaced = [];
     const done = new Set();
     const filledAll = [];
     let photos = null, photosAdded = 0, steps = 0;
@@ -311,19 +362,24 @@
       const r = await fillStep(doc, portalRules, values, done, { guard: steps === 0 });
       if (r.notForm) return { status: "not_form", steps, filled: filledAll };
       filledAll.push(...r.filled);
-      if (!photosAdded && getPhotos && hasPhotoInput(doc)) {
+      if (getDocuments && !docsPlaced.length && doc.querySelector("input[type=file]")) {
+        docs = docs || await getDocuments();
+        const a = attachDocuments(doc, docs);
+        docsPlaced = a.placed;
+        await sleep(800);
+      } else if (!photosAdded && getPhotos && hasPhotoInput(doc)) {
         photos = photos || await getPhotos();
         const a = attachPhotos(doc, photos);
         if (a.ok) photosAdded = a.count;
         await sleep(800);
       }
-      onStep?.({ step: steps + 1, filled: filledAll.length, photos: photosAdded });
+      onStep?.({ step: steps + 1, filled: filledAll.length, photos: photosAdded, documents: docsPlaced.length });
       await sleep(500);
       const nextBtn = findButton(doc, NEXT);
       // "Proceed to payment" counts as the end: the agent pays and submits.
       const next = nextBtn && NEVER.test(norm(nextBtn.innerText || nextBtn.value || nextBtn.textContent)) ? null : nextBtn;
       const submit = findButton(doc, SUBMIT);
-      if (!next) return { status: submit ? "ready_to_submit" : "end", steps: steps + 1, filled: filledAll, photos: photosAdded, submit, missing: r.missing };
+      if (!next) return { status: submit ? "ready_to_submit" : "end", steps: steps + 1, filled: filledAll, photos: photosAdded, documents: docsPlaced, submit, missing: r.missing };
       if (isDisabled(next)) return { status: "blocked", steps: steps + 1, filled: filledAll, photos: photosAdded, missing: r.missing };
       const before = signature(doc);
       realClick(next);
@@ -337,7 +393,7 @@
     return fillStep(doc, portalRules, values, new Set(), { guard: true });
   }
 
-  const api = { norm, describe, findControl, setValue, chooseOption, candidatesFor, matches, fillStep, fillPage, autopilot, attachPhotos, isSearchControl, MIN_MATCHES, NEXT, SUBMIT, NEVER };
+  const api = { norm, describe, findControl, setValue, chooseOption, candidatesFor, matches, fillStep, fillPage, autopilot, attachPhotos, attachDocuments, findPermit, isSearchControl, MIN_MATCHES, NEXT, SUBMIT, NEVER };
   root.SixtyFill = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

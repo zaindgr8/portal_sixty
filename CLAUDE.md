@@ -28,5 +28,8 @@ Vercel bills function time (GB-hours), invocations and data transfer. Every chan
 ## Other rules
 - Ask before adding paid services, changing auth, or running destructive database migrations.
 - Owner details (name, Emirates ID / passport, phone) are never published, never sent to portals or the extension,
-  and shown only to agency admins.
+  and shown only to agency admins. One narrow exception, approved Dec 2026: the title deed / Oqood and Form A
+  files may go through the extension to dubailand.gov.ae for a listing with an open Trakheesi application
+  (`/api/ext/listings/[id]/document/[mediaId]`, logged). Never the owner's ID card, never to any other site.
+- Sixty never pays: the extension stops at any pay / payment / checkout / fee button.
 - Every agency's data is separate (`workspace_id` on every query).

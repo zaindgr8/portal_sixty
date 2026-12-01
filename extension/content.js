@@ -84,6 +84,18 @@
     return files;
   }
 
+  // Title deed / Form A for the Trakheesi form (served by Sixty only while the permit application is open).
+  async function loadDocuments() {
+    const out = [];
+    for (const d of state.sheet.files || []) {
+      const r = await send({ type: "document", listingId: state.job.listingId, mediaId: d.id });
+      const bin = atob(r.base64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      out.push({ kind: d.kind, file: new File([arr], d.name, { type: r.type }) });
+    }
+    return out;
+  }
+
   // The whole form: every step, photos, Next, until only the portal's Submit is left.
   async function fillAll() {
     state.running = true;
@@ -92,13 +104,13 @@
     let r;
     try {
       r = await window.SixtyFill.autopilot(document, rules, valuesFor(), {
-        getPhotos: loadPhotos,
-        onStep: (s) => { state.msg = `Step ${s.step}: ${s.filled} fields filled${s.photos ? `, ${s.photos} photos added` : ""}…`; render(); },
+        ...(state.portal === "trakheesi" ? { getDocuments: loadDocuments } : { getPhotos: loadPhotos }),
+        onStep: (s) => { state.msg = `Step ${s.step}: ${s.filled} fields filled${s.photos ? `, ${s.photos} photos added` : ""}${s.documents ? `, ${s.documents} documents uploaded` : ""}…`; render(); },
       });
     } catch (e) { r = { status: "error", error: e.message, filled: [] }; }
     state.running = false;
     state.result = { filled: r.filled || [], missing: r.missing || [] };
-    const n = (r.filled || []).length, ph = r.photos ? ` and ${r.photos} photos` : "";
+    const n = (r.filled || []).length, ph = r.photos ? ` and ${r.photos} photos` : (r.documents || []).length ? ` and ${r.documents.length} document${r.documents.length > 1 ? "s" : ""} uploaded` : "";
     state.msg = {
       not_form: `This page isn't a listing form, so nothing was filled. Open ${where()}, then press Fill everything.`,
       ready_to_submit: `Done: ${n} fields${ph} filled over ${r.steps} step${r.steps > 1 ? "s" : ""}. Check the listing, then press the portal's Submit button yourself.`,
@@ -192,10 +204,19 @@
         one,
         permit ? null : el("button", { onclick: (e) => addPhotos(e.currentTarget) }, `Add ${s.photos.length} photos`)));
       if (permit) {
-        // Owner documents never pass through the extension: the agent uploads them from the listing's bundle.
-        const docs = el("p", { class: "msg" }, `Upload these yourself on DLD: ${(s.documents || []).join(", ")}. `);
-        docs.append(el("a", { href: `${state.portalUrl || ""}${s.bundleUrl || ""}`, target: "_blank" }, "Download bundle"));
+        // Title deed and Form A are uploaded on DLD by Fill everything (only here, only while the application is open).
+        const have = (s.files || []).map((f) => (f.kind === "form_a" ? "Form A" : f.kind === "oqood" ? "Oqood" : "Title deed")).join(" and ");
+        const docs = el("p", { class: "msg" }, have ? `Fill everything also uploads the ${have}. If a box is missed, ` : "No documents in Sixty yet: upload them in the listing first, or ");
+        docs.append(el("a", { href: `${state.portalUrl || ""}${s.bundleUrl || ""}`, target: "_blank" }, "download the bundle"));
+        docs.append(" and upload by hand.");
         body.append(docs);
+        // An issued permit on this DLD page: one click saves it to the listing.
+        if (state.found && !state.done) {
+          const f = state.found;
+          body.append(el("div", { style: "margin:8px 0;padding:8px;border-radius:9px;background:#ecfdf5;color:#065f46;font-size:12px" },
+            `Found permit ${f.number}${f.expiry ? `, valid until ${f.expiry.split("-").reverse().join("/")}` : ""} on this page.`,
+            el("button", { class: "primary", style: "width:100%;margin-top:6px", onclick: () => permitEvent({ event: "permit", permit: f.number, expiry: f.expiry || "" }, "Permit saved in Sixty. Publishing is unlocked for this listing.", true) }, `Save permit ${f.number} to this listing`)));
+        }
       }
       const filled = new Set(state.result?.filled || []);
       const list = el("ul");
@@ -227,7 +248,13 @@
 
   // Re-check when the job changes (started from the popup) or the page changes inside a single-page app.
   chrome.storage.onChanged.addListener((ch) => { if (ch.job || ch.me || ch.config) { state = { ...state, job: null, sheet: null, result: null, done: false, msg: "" }; boot(); } });
+  function scanPermit() {
+    if (state.portal !== "trakheesi" || !state.job || state.done) return;
+    const found = window.SixtyFill.findPermit(document.body?.innerText || "");
+    if (found && found.number !== state.found?.number) { state.found = found; state.open = true; render(); }
+  }
   let last = location.href;
-  setInterval(() => { if (location.href !== last) { last = location.href; render(); } }, 1000);
+  setInterval(() => { if (location.href !== last) { last = location.href; render(); setTimeout(scanPermit, 1500); } }, 1000);
+  setTimeout(scanPermit, 2500);
   boot();
 })();

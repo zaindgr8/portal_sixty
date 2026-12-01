@@ -44,12 +44,15 @@ export async function extSheet(ws: string, l: Listing, portal: "propertyfinder" 
 }
 
 /**
- * The Trakheesi application, for the extension to fill on the DLD portal. Property and agency details only:
- * owner data and the documents themselves never go through the extension (the agent uploads the title deed
- * and Form A from the listing's bundle), and the agent pays and submits on DLD.
+ * The Trakheesi application, for the extension to fill on the DLD portal: property and agency details, plus the
+ * title deed / Form A files it may upload on dubailand.gov.ae (fetched one by one from /document/, only while
+ * the application is open). No owner name, ID or phone. The agent pays and submits on DLD.
  */
 export async function trakheesiSheet(ws: string, l: Listing) {
-  const [conns, team] = await Promise.all([listConnections(ws), listAgents(ws)]);
+  const [conns, team, media] = await Promise.all([listConnections(ws), listAgents(ws), listMediaRows(ws, l.id)]);
+  // Title deed / Oqood and Form A only (never the owner's ID), for the extension to upload on DLD.
+  const docs = media.filter((m) => !m.removed && (m.kind === "form_a" || (m.kind === "document" && ["title_deed", "oqood"].includes(String(m.doc_type)))))
+    .map((m) => ({ id: String(m.id), kind: m.kind === "form_a" ? "form_a" : String(m.doc_type), name: String(m.file_name ?? "document"), mime: String(m.mime_type ?? "application/pdf") }));
   const saved = conns.map((x) => x.defaults.agents?.[l.agentId ?? ""]).find(Boolean) ?? {};
   const member = team.find((a) => a.username === l.agentId);
   const tl = conns.map((x) => x.defaults.tradeLicence).find((t) => t?.number) ?? {};
@@ -73,6 +76,7 @@ export async function trakheesiSheet(ws: string, l: Listing) {
     values: v,
     photos: [],
     documents: ["Title deed (or Oqood)", "Signed Form A"],
+    files: docs,
     bundleUrl: `/api/proptech/listings/${l.id}/bundle`,
   };
 }

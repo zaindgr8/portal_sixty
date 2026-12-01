@@ -10,8 +10,8 @@ async function api(path, init = {}) {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}), ...(init.headers || {}) },
   });
-  if (path.includes("/photo/")) {
-    if (!res.ok) throw new Error(`Couldn't load a photo (${res.status}).`);
+  if (path.includes("/photo/") || path.includes("/document/")) {
+    if (!res.ok) throw new Error(`Couldn't load a ${path.includes("/photo/") ? "photo" : "document"} (${res.status}).`);
     const buf = new Uint8Array(await res.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -49,6 +49,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       case "queue": return api("/api/ext/queue");
       case "sheet": return api(`/api/ext/listings/${msg.listingId}?portal=${msg.portal}`);
       case "photo": return api(`/api/ext/listings/${msg.listingId}/photo/${msg.mediaId}`);
+      // Title deed / Form A for the Trakheesi form (the portal only serves them for an open permit application).
+      case "document": return api(`/api/ext/listings/${msg.listingId}/document/${msg.mediaId}`);
       case "report": return api(`/api/ext/listings/${msg.listingId}/report`, { method: "POST", body: JSON.stringify({ portal: msg.portal, ...msg.data }) });
       // The listing the agent chose to post; the panel on the portal page picks it up.
       case "startJob": {

@@ -89,3 +89,14 @@ describe('extension never pays', () => {
     expect(t.fields.permit_type.options.rent).toContain('Rent');
   });
 });
+
+describe('Trakheesi permit spotting', () => {
+  const core = require('../../extension/fill-core.js');
+  it('reads an issued permit and its expiry (English and Arabic)', () => {
+    expect(core.findPermit('Permit Number: 71234567 Expiry Date: 30/06/2027')).toEqual({ number: '71234567', expiry: '2027-06-30' });
+    expect(core.findPermit('رقم التصريح : 6543210 تاريخ الانتهاء 2027-01-15')).toEqual({ number: '6543210', expiry: '2027-01-15' });
+  });
+  it('ignores pages that only ask for a permit', () => {
+    expect(core.findPermit('Please enter your permit number below')).toBeNull();
+  });
+});

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Sixty Auto Listing",
   "short_name": "Sixty",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Posts your Sixty listings to Property Finder and Bayut, and fills Trakheesi permit applications, from your own Chrome. You check, pay and submit.",
   "icons": {
     "16": "icons/16.png",

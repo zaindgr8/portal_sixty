@@ -33,6 +33,7 @@ describe("Vercel budget", () => {
       "app/api/proptech/listings/[id]/media/route.ts",
       "app/api/proptech/listings/[id]/duplicate/route.ts",
       "app/api/ext/listings/[id]/photo/[mediaId]/route.ts",
+      "app/api/ext/listings/[id]/document/[mediaId]/route.ts",
       "app/api/onboarding/docs/route.ts",
     ]);
     const offenders = routes.filter((f) => /\bgetObject\(/.test(f.src) && !allowed.has(f.p)).map((f) => f.p);
