@@ -50,3 +50,9 @@ Run `supabase/workspaces.sql` once, after `platform.sql` and `whatsapp.sql`. It:
 - re-keys chats by `(workspace_id, id)`.
 
 Saved keys are encrypted with `CREDENTIALS_KEY`, or with a key derived from `SESSION_SECRET` if that isn't set. Changing that key means re-entering every saved client key.
+
+## Billing
+
+Each workspace has a USD wallet (Workspace settings → Billing), topped up
+through Ziina and drawn down against real Retell call spend. See
+`docs/billing.md` for the model, the setup steps and the rules.
