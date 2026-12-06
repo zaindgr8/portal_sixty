@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart, HBars, Legend, type Bucket } from '@/components/voice/charts';
 import { CallsTable, LoadingBlocks } from '@/components/voice/calls-ui';
+import { TestCallWidget } from '@/components/voice/test-call-widget';
 import { useDashboard, useTip } from '@/components/voice/dashboard-context';
 import { NextAction, ScoreBadge, StageBadge } from '@/components/voice/leads-ui';
 import { STAGES } from '@/lib/voice/leads';
@@ -140,14 +141,17 @@ export default function OverviewPage() {
 
   if (!calls.length) {
     return (
-      <div className="card empty">
+      <>
+        <TestCallWidget />
+        <div className="card empty">
         <strong>No calls in the {rangeLabel}</strong>
         Place a call or launch a campaign to see stats here.
         <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
           <Link className="btn btn-primary" href="/calls/new">New call</Link>
           <Link className="btn" href="/calls/bulk">Bulk campaign</Link>
         </div>
-      </div>
+        </div>
+      </>
     );
   }
 
@@ -157,6 +161,7 @@ export default function OverviewPage() {
 
   return (
     <>
+      <TestCallWidget />
       <PipelinePanel />
       <div className="kpis">
         <Kpi hero label="Total calls" value={fmt.n(s.total)} sub={<>{s.live ? `${s.live} live now · ` : ''}{s.inbound ? `${fmt.n(s.inbound)} inbound · ` : ''}{rangeLabel}</>} />

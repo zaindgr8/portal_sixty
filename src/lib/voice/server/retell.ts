@@ -173,6 +173,25 @@ export async function createPhoneCall(input: { from_number: string; to_number: s
   });
 }
 
+/** Browser test call: creates a Retell web call for an allowed agent. The access token is returned to the requesting browser session only — never log or store it. */
+export interface WebCallConnection {
+  call_id: string;
+  access_token: string;
+  transport?: string;
+  url?: string;
+  ice_servers?: { urls: string | string[]; username?: string; credential?: string }[];
+  expires_at?: number;
+}
+
+export async function createWebCall(agent_id: string): Promise<WebCallConnection> {
+  const agents = await listAgents();
+  if (!agents.some((a) => a.agent_id === agent_id)) throw new HttpError(400, 'That agent is not available.');
+  return retell<WebCallConnection>('/v3/create-web-call', {
+    method: 'POST',
+    body: { agent_id, metadata: { source: 'ai-lead-dashboard', workspace: await workspaceId() } },
+  });
+}
+
 export function createBatchCall(body: Record<string, unknown>) {
   return retell<{ batch_call_id: string; name: string; total_task_count?: number }>('/create-batch-call', { method: 'POST', body });
 }

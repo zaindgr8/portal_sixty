@@ -19,6 +19,7 @@
     "pdf-lib": "^1.17.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "retell-client-js-sdk": "^3.0.4",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
     "twilio": "^6.1.2",
