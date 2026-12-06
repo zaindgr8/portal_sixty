@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bot, Building2, FilePlus2, History, Home as HomeIcon, PlugZap, Puzzle, Kanban, LayoutDashboard, LayoutGrid, ListChecks, Megaphone, MessageCircle, PhoneCall,
+  BarChart3, Bot, Building2, CreditCard, FilePlus2, History, Home as HomeIcon, PlugZap, Puzzle, Kanban, LayoutDashboard, LayoutGrid, ListChecks, Megaphone, MessageCircle, PhoneCall,
   PhoneOutgoing, Rocket, Settings2, ShieldCheck, UserCog, Users, type LucideIcon,
 } from 'lucide-react';
 import type { ModuleKey, SessionUser } from '@/lib/auth/modules';
@@ -61,6 +61,7 @@ export function navFor(user: SessionUser, features: string[] = []): NavSection[]
   if (user.role === 'owner' || user.role === 'admin' || user.platformAdmin) {
     manage.push({ href: '/setup', label: 'Get started', icon: Rocket, hint: 'Connect your channels and set up your AI agent' });
     manage.push({ href: '/settings', label: 'Workspace settings', icon: Settings2, hint: 'Connections, people and invites' });
+    manage.push({ href: '/settings?tab=billing', label: 'Billing', icon: CreditCard, hint: 'Wallet, Retell spend and top-ups' });
   }
   if (user.platformAdmin) manage.push({ href: '/admin', label: 'Admin console', icon: ShieldCheck, hint: 'All client workspaces' });
   return manage.length ? [...sections, { title: 'Workspace', icon: Settings2, items: manage }] : sections;

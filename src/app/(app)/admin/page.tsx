@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight, Building2, Check, CheckCircle2, Clock, Copy, Link2, Loader2, MessageCircle, PauseCircle, PhoneCall, Plus, Search, ShieldCheck, Users, X,
+  ArrowRight, Building2, Check, CheckCircle2, Clock, Copy, CreditCard, Link2, Loader2, MessageCircle, PauseCircle, PhoneCall, Plus, Search, ShieldCheck, Users, X,
 } from "lucide-react";
 import { api } from "@/lib/whatsapp/client";
+import { fmt } from "@/lib/voice/calls";
 import type { Invite, WorkspaceInfo, WorkspaceStatus, WorkspaceSummary } from "@/lib/tenant/types";
 import { PLANS } from "@/lib/tenant/types";
 import type { ModuleKey } from "@/lib/auth/modules";
@@ -41,6 +42,7 @@ export default function AdminPage() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [billingOpen, setBillingOpen] = useState(false);
 
   const load = useCallback(() => api<WorkspaceSummary[]>("/api/admin/workspaces").then(setList).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
@@ -79,6 +81,7 @@ export default function AdminPage() {
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><ShieldCheck size={22} className="text-brand" />Admin console</h1>
             <p className="text-sm text-ink-2">Every client workspace: approve sign-ups, onboard new clients and jump into any account.</p>
           </div>
+          <button onClick={() => setBillingOpen((x) => !x)} className="btn"><CreditCard size={16} /> Billing</button>
           <button onClick={() => setCreating(true)} className="btn btn-primary ml-auto"><Plus size={16} /> Onboard client</button>
         </div>
 
@@ -168,11 +171,81 @@ export default function AdminPage() {
             </table>
           </div>
         </section>
+
+        {billingOpen && <BillingSection />}
       </div>
 
       {open && <WorkspaceDrawer id={open} onClose={() => setOpen(null)} onChanged={load} />}
       {creating && <OnboardModal onClose={() => setCreating(false)} onCreated={load} />}
     </div>
+  );
+}
+
+type BillingRow = {
+  id: string; name: string; status: string; plan: string;
+  balanceCents: number;
+  retellSpend30dCents: number; retellCalls30d: number;
+  retellConnected: boolean; retellError: string | null;
+  twilioConnected: boolean; twilioBalanceMinor: number | null; twilioCurrency: string | null; twilioError: string | null;
+  lastTopupAt: string | null;
+  needsAttention: boolean;
+};
+
+/** Wallets, Retell spend and Twilio balances across workspaces. Retell's own credit balance can't be read (no API), so "needs attention" covers the wallet and Twilio only. */
+function BillingSection() {
+  const [rows, setRows] = useState<BillingRow[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<{ workspaces: BillingRow[] }>("/api/admin/billing").then((r) => setRows(r.workspaces)).catch((e) => setError(e.message));
+  }, []);
+  return (
+    <section className="card mt-5 overflow-hidden">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <CreditCard size={16} className="text-brand" />
+        <h2 className="text-sm font-semibold">Billing — wallets &amp; spend</h2>
+        <span className="text-xs text-ink-3">USD wallets · Retell spend is last 30 days · Twilio balance is live</span>
+      </header>
+      {!rows ? (
+        <p className="px-4 py-10 text-center text-sm text-ink-3">{error ? <span className="text-danger">{error}</span> : <Loader2 className="mx-auto animate-spin" />}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="text-left text-xs text-ink-3">
+              <tr className="border-b border-line">
+                <th className="px-4 py-2.5 font-medium">Client</th>
+                <th className="px-3 py-2.5 text-right font-medium">Wallet</th>
+                <th className="px-3 py-2.5 text-right font-medium">Retell · 30d</th>
+                <th className="px-3 py-2.5 text-right font-medium">Twilio balance</th>
+                <th className="px-3 py-2.5 font-medium">Last top-up</th>
+                <th className="px-4 py-2.5 font-medium">Attention</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((w) => (
+                <tr key={w.id} className="border-b border-line last:border-0">
+                  <td className="px-4 py-3 font-medium">{w.name} <span className="block text-xs font-normal text-ink-3">{w.id} · <span className="capitalize">{w.plan}</span></span></td>
+                  <td className={`px-3 py-3 text-right tabular-nums ${w.balanceCents < 0 ? "font-semibold text-danger" : ""}`}>{fmt.money(w.balanceCents)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">
+                    {w.retellConnected ? (w.retellError ? <span className="text-xs text-danger">{w.retellError}</span> : <>{fmt.money(w.retellSpend30dCents)} <span className="text-xs text-ink-3">· {fmt.n(w.retellCalls30d)} calls</span></>) : <span className="text-xs text-ink-3">not connected</span>}
+                  </td>
+                  <td className="px-3 py-3 text-right tabular-nums">
+                    {w.twilioConnected ? (w.twilioError ? <span className="text-xs text-danger">{w.twilioError}</span> : w.twilioBalanceMinor !== null ? (w.twilioCurrency === "USD" ? fmt.money(w.twilioBalanceMinor) : `${(w.twilioBalanceMinor / 100).toFixed(2)} ${w.twilioCurrency}`) : "—") : <span className="text-xs text-ink-3">not connected</span>}
+                  </td>
+                  <td className="px-3 py-3 text-ink-2">{w.lastTopupAt ? ago(w.lastTopupAt) : "—"}</td>
+                  <td className="px-4 py-3">
+                    {w.needsAttention
+                      ? <span className="inline-flex h-6 items-center rounded-full bg-warn-soft px-2.5 text-xs font-medium text-warn">Needs attention</span>
+                      : <span className="inline-flex h-6 items-center rounded-full bg-ok-soft px-2.5 text-xs font-medium text-ok">OK</span>}
+                  </td>
+                </tr>
+              ))}
+              {!rows.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-ink-3">No workspaces here.</td></tr>}
+            </tbody>
+          </table>
+          <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Retell&apos;s own credit balance can&apos;t be read — if a workspace&apos;s wallet is funded but its calls stop, check Auto Recharge in the Retell dashboard. Twilio under $5 is flagged here; at $0 Twilio suspends the account outright.</p>
+        </div>
+      )}
+    </section>
   );
 }
 

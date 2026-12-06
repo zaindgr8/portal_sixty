@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Building2, Check, CheckCircle2, Copy, KeyRound, Link2, Loader2, MessageCircle, PhoneCall, Plug, Trash2, UserPlus, Users, X, Zap,
+  AlertTriangle, Building2, Check, CheckCircle2, Copy, CreditCard, KeyRound, Link2, Loader2, MessageCircle, PhoneCall, Plug, Trash2, UserPlus, Users, Wallet, X, Zap,
 } from "lucide-react";
 import { api } from "@/lib/whatsapp/client";
+import { fmt } from "@/lib/voice/calls";
 import type { Invite, WorkspaceInfo } from "@/lib/tenant/types";
 import type { ModuleKey } from "@/lib/auth/modules";
 import InstagramCard from "@/components/settings/InstagramCard";
@@ -21,6 +22,7 @@ type View = {
 
 const TABS = [
   { id: "connections", label: "Connections", icon: Plug },
+  { id: "billing", label: "Billing", icon: CreditCard },
   { id: "people", label: "People & invites", icon: Users },
   { id: "general", label: "General", icon: Building2 },
 ] as const;
@@ -37,10 +39,13 @@ export default function WorkspaceSettings() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const ok = q.get("ig"), bad = q.get("ig_error");
+    if (q.get("tab") === "billing") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the link that opened this page
+      setTab("billing");
+    }
     if (!ok && !bad) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the redirect back
     setIgNotice(ok ? { ok: true, text: `Instagram connected: @${ok}. New DMs will appear in the inbox.` } : { ok: false, text: bad! });
-    window.history.replaceState(null, "", "/settings");
+    window.history.replaceState(null, "", q.get("tab") === "billing" ? "/settings?tab=billing" : "/settings");
   }, []);
 
   if (!v) return <div className="grid h-full place-items-center text-ink-3">{error ? <p className="text-sm text-danger">{error}</p> : <Loader2 className="animate-spin" />}</div>;
@@ -72,6 +77,7 @@ export default function WorkspaceSettings() {
         {!v.canManage && <p className="mb-4 rounded-xl bg-info-soft px-4 py-3 text-sm text-info">Only the workspace owner and admins can change these settings.</p>}
 
         {tab === "connections" && <Connections v={v} onSaved={setV} />}
+        {tab === "billing" && <Billing v={v} />}
         {tab === "people" && <People v={v} reload={load} />}
         {tab === "general" && <General v={v} onSaved={setV} />}
       </div>
@@ -245,6 +251,164 @@ function Status({ ok }: { ok: boolean }) {
 function TestResult({ t }: { t: { ok?: boolean; msg?: string } }) {
   if (!t.msg) return null;
   return <span className={`text-xs ${t.ok ? "text-ok" : "text-danger"}`}>{t.ok ? "✓ " : ""}{t.msg}</span>;
+}
+
+type BillingSummary = {
+  workspace: { id: string; name: string };
+  currency: "USD";
+  balanceCents: number;
+  lowBalance: boolean;
+  retell: { calls: number; costCents: number; minutes: number; error?: string; connected: boolean };
+  twilio: { balanceMinor: number; currency: string; usage30dMinor: number; dailyAvgMinor: number; runwayDays: number | null; error?: string; connected: boolean };
+  transactions: { id: string; kind: string; amount_cents: number; status: string; note: string | null; created_at: string }[];
+  ziinaConfigured: boolean;
+  canManage: boolean;
+};
+
+const TOPUP_PRESETS = [25, 50, 100, 250];
+const KIND_LABEL: Record<string, string> = { topup: "Top-up", drawdown: "Retell calls", refund: "Refund", adjustment: "Adjustment" };
+
+function Billing({ v }: { v: View }) {
+  const [b, setB] = useState<BillingSummary | null>(null);
+  const [error, setError] = useState("");
+  const [amount, setAmount] = useState("50");
+  const [paying, setPaying] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = useCallback(() => api<BillingSummary>("/api/billing").then(setB).catch((e) => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  // Back from Ziina: confirm the payment (the webhook usually credits first; this covers a slow webhook).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const topup = q.get("topup");
+    const pi = q.get("pi");
+    if (!topup) return;
+    if (topup === "success" && pi) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the redirect back
+      setNotice({ ok: true, text: "Payment received — confirming it now…" });
+      api<{ credited: boolean; alreadyCredited?: boolean; status?: string }>("/api/billing/confirm", { method: "POST", json: { paymentIntentId: pi } })
+        .then((r) => {
+          setNotice({
+            ok: true,
+            text: r.credited || r.alreadyCredited
+              ? "Wallet topped up."
+              : `Payment is ${r.status ?? "not complete"} yet — if it completes, the wallet updates automatically.`,
+          });
+          load();
+        })
+        .catch((e) => setNotice({ ok: false, text: (e as Error).message }));
+    } else if (topup === "cancelled" || topup === "failed") {
+      setNotice({ ok: false, text: topup === "cancelled" ? "Top-up cancelled — nothing was charged." : "The payment failed — nothing was charged. Try again." });
+    }
+    window.history.replaceState(null, "", "/settings?tab=billing");
+  }, [load]);
+
+  const pay = async () => {
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value < 2 || value > 5000) { setError("Top up between $2 and $5,000."); return; }
+    setPaying(true); setError("");
+    try {
+      const r = await api<{ redirectUrl: string }>("/api/billing/topup", { method: "POST", json: { amountUsd: value } });
+      window.location.href = r.redirectUrl;
+    } catch (e) { setError((e as Error).message); setPaying(false); }
+  };
+
+  if (!b) return <div className="grid place-items-center py-16 text-ink-3">{error ? <p className="text-sm text-danger">{error}</p> : <Loader2 className="animate-spin" />}</div>;
+
+  return (
+    <div className="space-y-6">
+      {notice && (
+        <div className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm ${notice.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"}`}>
+          <span className="flex-1">{notice.text}</span><button onClick={() => setNotice(null)}><X size={16} /></button>
+        </div>
+      )}
+      {error && <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>}
+
+      <section className="card overflow-hidden">
+        <header className="flex items-center gap-3 border-b border-line px-5 py-4">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand/10 text-brand"><Wallet size={18} /></span>
+          <div className="min-w-0 flex-1 leading-tight"><h2 className="font-semibold">Wallet balance</h2><p className="text-xs text-ink-3">What this workspace has paid DevMate, minus Retell call spend. All in USD.</p></div>
+          <span className={`text-2xl font-semibold tabular-nums ${b.balanceCents < 0 ? "text-danger" : ""}`}>{fmt.money(b.balanceCents)}</span>
+        </header>
+        {b.lowBalance && (
+          <p className="flex items-start gap-2 border-b border-line bg-warn-soft px-5 py-3 text-sm text-warn">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+            {b.balanceCents < 0
+              ? "The wallet is overdrawn — top up to cover what your calls have already cost."
+              : "Running low: the wallet won't cover about a week of your recent Retell spend. Top up before calls stop."}
+          </p>
+        )}
+        <div className="grid gap-4 p-5 md:grid-cols-2">
+          <div>
+            <h3 className="mb-1 text-xs font-medium text-ink-2">Retell · last 30 days</h3>
+            {b.retell.error ? (
+              <p className="text-sm text-danger">{b.retell.error}</p>
+            ) : (
+              <p className="text-sm"><span className="text-lg font-semibold tabular-nums">{fmt.money(b.retell.costCents)}</span> spent · {fmt.n(b.retell.calls)} calls · {fmt.n(b.retell.minutes)} min</p>
+            )}
+            <p className="mt-1 text-[11px] leading-relaxed text-ink-3">Retell doesn&apos;t share its live credit balance, so this is what your agents spent — not what Retell holds. Keep Auto Recharge on in the Retell dashboard so calls never stop at $0.</p>
+          </div>
+          <div>
+            <h3 className="mb-1 text-xs font-medium text-ink-2">Twilio · live balance</h3>
+            {!b.twilio.connected ? (
+              <p className="text-sm text-ink-2">Not connected — connect Twilio in Connections to see the balance here.</p>
+            ) : b.twilio.error ? (
+              <p className="text-sm text-danger">{b.twilio.error}</p>
+            ) : (
+              <>
+                <p className="text-sm"><span className="text-lg font-semibold tabular-nums">{b.twilio.currency === "USD" ? fmt.money(b.twilio.balanceMinor) : `${(b.twilio.balanceMinor / 100).toFixed(2)} ${b.twilio.currency}`}</span>
+                  {b.twilio.runwayDays !== null && <span className="text-ink-3"> · about {fmt.n(b.twilio.runwayDays)} days left at your recent burn</span>}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-3">Spent {b.twilio.currency === "USD" ? fmt.money(b.twilio.usage30dMinor) : `${(b.twilio.usage30dMinor / 100).toFixed(2)} ${b.twilio.currency}`} in the last 30 days. Twilio is prepay — at $0 the account suspends outright. Top-ups here cover Twilio too; DevMate pays Twilio from the wallet.</p>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {v.canManage ? (
+        <section className="card p-5">
+          <h2 className="mb-1 flex items-center gap-2 font-semibold"><CreditCard size={16} className="text-brand" />Top up</h2>
+          <p className="mb-4 text-xs text-ink-3">Pay with card, Apple Pay or Google Pay through Ziina. The wallet is credited once Ziina confirms the payment.</p>
+          {!b.ziinaConfigured && <p className="mb-4 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">Billing isn&apos;t set up yet — the Sixty team needs to connect Ziina first.</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            {TOPUP_PRESETS.map((p) => (
+              <button key={p} type="button" onClick={() => setAmount(String(p))}
+                className={`h-9 rounded-lg border px-3.5 text-sm font-medium ${Number(amount) === p ? "border-brand bg-brand/5" : "border-line text-ink-2"}`}>${p}</button>
+            ))}
+            <label className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-3">$</span>
+              <input className="input h-9 w-32 pl-7" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} aria-label="Top-up amount in USD" />
+            </label>
+            <button className="btn btn-primary ml-auto" disabled={paying || !b.ziinaConfigured} onClick={pay}>
+              {paying ? <Loader2 size={15} className="animate-spin" /> : <CreditCard size={15} />}Pay ${Number(amount) > 0 ? Number(amount).toFixed(2) : "0.00"}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <p className="rounded-xl bg-info-soft px-4 py-3 text-sm text-info">Only the workspace owner and admins can top up.</p>
+      )}
+
+      <section className="card overflow-hidden">
+        <header className="border-b border-line px-5 py-3"><h2 className="text-sm font-semibold">Transactions</h2></header>
+        {b.transactions.length ? (
+          <ul>
+            {b.transactions.map((t) => (
+              <li key={t.id} className="flex items-center gap-3 border-b border-line px-5 py-3 text-sm last:border-0">
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate font-medium">{KIND_LABEL[t.kind] ?? t.kind}{t.note ? ` — ${t.note}` : ""}</span>
+                  <span className="text-xs text-ink-3">{new Date(t.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                </span>
+                <span className={`font-medium tabular-nums ${t.amount_cents >= 0 ? "text-ok" : ""}`}>{t.amount_cents >= 0 ? "+" : "−"}{fmt.money(Math.abs(t.amount_cents))}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-5 py-6 text-center text-sm text-ink-3">No transactions yet — your first top-up will show up here.</p>
+        )}
+      </section>
+
+      <p className="px-1 text-xs leading-relaxed text-ink-3">You pay in USD. Ziina settles to DevMate&apos;s bank account in AED at Ziina&apos;s own rate — the USD wallet is the billing record; that conversion happens on Ziina&apos;s side, outside the wallet.</p>
+    </div>
+  );
 }
 
 function People({ v, reload }: { v: View; reload: () => void }) {
