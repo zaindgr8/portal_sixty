@@ -59,6 +59,12 @@ export default function Inbox() {
   const [composing, setComposing] = useState(false);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [channel, setChannel] = useState<ChannelKey>("all");
+  // ?channel=instagram (e.g. "Instagram" in the Orqad AI CRM sidebar) opens on that channel.
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("channel");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount, avoids a hydration mismatch
+    if (CHANNELS.some((ch) => ch.key === c)) setChannel(c as ChannelKey);
+  }, []);
   const [sort, setSort] = useState<"recent" | "priority">("recent");
   const [view, setView] = useState<View>("all");
   const [me, setMe] = useState<SessionUser | null>(null);

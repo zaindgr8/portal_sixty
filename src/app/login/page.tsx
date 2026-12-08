@@ -57,7 +57,7 @@ export default function Login() {
         <button type="submit" className="btn btn-primary mt-6 w-full py-2.5" disabled={busy || !username || !password}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <>Sign in <ArrowRight size={15} /></>}
         </button>
-        <p className="mt-6 text-center text-sm text-ink-2">New here? <Link href="/signup" className="font-medium text-brand hover:underline">Start with Sixty</Link></p>
+        <p className="mt-6 text-center text-sm text-ink-2">New here? <Link href="/signup" className="font-medium text-brand hover:underline">Start with Orqad AI Engage</Link></p>
       </form>
     </AuthLayout>
   );

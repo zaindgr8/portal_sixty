@@ -7,6 +7,8 @@ import { q, qList, sb, sbAll } from '@/lib/supabase';
 import { HttpError } from './http';
 import { baseFilter, cached, E164, listCalls } from './retell';
 import { workspaceId, wsFilter } from '@/lib/tenant/context';
+import { currentWorkspace } from '@/lib/tenant/workspaces';
+import { later, pushLeadsToCrm } from '@/lib/orqad/bridge';
 
 // Call leads live in Supabase (`call_leads`, see supabase/schema.sql), next to the WhatsApp data.
 type Leads = Record<string, LeadRecord>;
@@ -144,11 +146,13 @@ export async function mergeLeads(items: (LeadPatch & { phone: string })[]) {
   const all = await getRecords([...new Set(items.map((i) => i.phone))]);
   const changed = new Map<string, LeadRecord>();
   let created = 0, updated = 0;
+  const newOnes: string[] = [];
   for (const { phone, ...fields } of items) {
     const rec = all[phone];
     if (!rec) {
       all[phone] = { ...blank(phone), ...fields, ...(fields.stage ? { stage_at: Date.now() } : {}) };
       changed.set(phone, all[phone]);
+      newOnes.push(phone);
       created++;
       continue;
     }
@@ -168,6 +172,17 @@ export async function mergeLeads(items: (LeadPatch & { phone: string })[]) {
     if (dirty) { rec.updated_at = Date.now(); changed.set(phone, rec); }
   }
   await upsert([...changed.values()]);
+  // New call contacts become leads in the linked Orqad AI CRM company.
+  if (created) {
+    const link = (await currentWorkspace()).config.crm;
+    const w = await workspaceId();
+    const newPhones = new Set(newOnes);
+    later(() => pushLeadsToCrm(link, [...newPhones].map((phone) => ({
+      name: all[phone].name || phone, phone, email: all[phone].email || undefined, source: 'other' as const,
+      message: `New voice-call contact in Orqad AI Engage${all[phone].source ? ` (${all[phone].source})` : ''}`,
+      externalRef: `engage:${w}:call:${phone}`,
+    }))));
+  }
   return { created, updated };
 }
 

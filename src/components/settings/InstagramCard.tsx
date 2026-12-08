@@ -123,14 +123,14 @@ export default function InstagramCard({ canManage }: { canManage: boolean }) {
               {canManage && <button className="btn ml-auto h-8 px-3 text-xs" onClick={() => setRules((r) => [...(r ?? []), newRule()])}><Plus size={14} />Add rule</button>}
             </div>
             <p className="mb-3 text-xs text-ink-3">When someone comments a keyword on any post or reel, they get a DM automatically and Freya takes the conversation from there. Instagram allows one DM per comment.</p>
-            {!rules.length && <p className="rounded-xl bg-panel-2 px-3 py-3 text-xs text-ink-3">No rules yet. Example: keyword <b>SIXTY</b> → DM “Here’s the demo link you asked for…”.</p>}
+            {!rules.length && <p className="rounded-xl bg-panel-2 px-3 py-3 text-xs text-ink-3">No rules yet. Example: keyword <b>DEMO</b> → DM “Here’s the demo link you asked for…”.</p>}
             <div className="space-y-3">
               {rules.map((r) => (
                 <div key={r.id} className={`rounded-xl border border-line p-3 ${r.enabled ? "" : "opacity-60"}`}>
                   <div className="grid gap-2 md:grid-cols-[1fr_auto]">
                     <label className="block">
                       <span className="mb-1 block text-[11px] font-medium text-ink-2">Keywords (comma separated; empty = every comment)</span>
-                      <input className="input" disabled={!canManage} value={r.keywords.join(", ")} placeholder="SIXTY, demo, price"
+                      <input className="input" disabled={!canManage} value={r.keywords.join(", ")} placeholder="demo, price, viewing"
                         onChange={(e) => setRule(r.id, { keywords: e.target.value.split(",") })} />
                     </label>
                     <div className="flex items-end gap-2">

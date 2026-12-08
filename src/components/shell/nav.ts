@@ -56,7 +56,8 @@ export function proptechSection(user: SessionUser): NavSection {
 /** The nav sections this user can see: their modules, plus workspace settings and the admin console when they may use them. */
 export function navFor(user: SessionUser, features: string[] = []): NavSection[] {
   const sections = NAV.filter((s) => !s.module || user.modules.includes(s.module));
-  if (features.includes('proptech_auto_listing')) sections.push(proptechSection(user));
+  // Listings live in Orqad AI CRM; the PropTech pages stay reachable by link only while they move across.
+  void features;
   const manage: NavItem[] = [];
   if (user.role === 'owner' || user.role === 'admin' || user.platformAdmin) {
     manage.push({ href: '/setup', label: 'Get started', icon: Rocket, hint: 'Connect your channels and set up your AI agent' });

@@ -30,7 +30,7 @@ async function fetchPage(start: string): Promise<{ url: string; html: string } |
     await assertPublic(url);
     const res = await fetch(url, {
       redirect: "manual",
-      headers: { "User-Agent": "SixtyBot/1.0 (+https://sixty.devmatesolutions.com)", Accept: "text/html,*/*;q=0.5" },
+      headers: { "User-Agent": "OrqadBot/1.0", Accept: "text/html,*/*;q=0.5" },
       signal: AbortSignal.timeout(12_000),
       cache: "no-store",
     });

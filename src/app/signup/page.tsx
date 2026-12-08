@@ -62,7 +62,7 @@ export default function Signup() {
   return (
     <AuthLayout>
       <form onSubmit={submit}>
-        <h1 className="font-display text-2xl font-semibold">Start with Sixty</h1>
+        <h1 className="font-display text-2xl font-semibold">Start with Orqad AI Engage</h1>
         <p className="mt-1 text-sm text-ink-2">Your AI agent, shared inbox and lead pipeline. We review every new workspace, then help you go live in 7 days.</p>
 
         <div className="mt-6 flex flex-col gap-3.5">

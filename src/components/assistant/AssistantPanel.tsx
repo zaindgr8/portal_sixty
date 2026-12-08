@@ -118,12 +118,12 @@ export default function AssistantPanel() {
     <>
       {open && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/20 md:bg-transparent" onClick={() => setOpen(false)}>
-          <aside onClick={(e) => e.stopPropagation()} aria-label="Sixty assistant"
+          <aside onClick={(e) => e.stopPropagation()} aria-label="Nova assistant"
             className="anim-rise flex h-full w-full flex-col border-l border-line bg-panel shadow-2xl md:w-[440px]">
             <header className="flex items-center gap-2 border-b border-line px-4 py-3">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-ai-soft text-ai"><Sparkles size={16} /></span>
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="font-semibold">Ask Sixty</p>
+                <p className="font-semibold">Ask Nova</p>
                 <p className="text-xs text-ink-3">Reads and updates the portal for you. You approve every change.</p>
               </div>
               {bubbles.length > 0 && <button onClick={reset} title="New conversation" className="rounded-lg p-1.5 text-ink-3 hover:bg-panel-2 hover:text-ink"><RotateCcw size={16} /></button>}
@@ -169,7 +169,7 @@ export default function AssistantPanel() {
               <div className="flex items-end gap-2">
                 <textarea ref={inputRef} rows={1} value={text} onChange={(e) => setText(e.target.value)} disabled={waitingConfirm}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(text); } }}
-                  placeholder={waitingConfirm ? 'Approve or decline above first' : 'Ask or tell Sixty to do something…'}
+                  placeholder={waitingConfirm ? 'Approve or decline above first' : 'Ask or tell Nova to do something…'}
                   className="input max-h-40 min-h-[42px] resize-none" />
                 <button className="btn btn-primary h-[42px] px-3" disabled={busy || !text.trim() || waitingConfirm} aria-label="Send"><Send size={16} /></button>
               </div>

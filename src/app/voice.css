@@ -1,6 +1,6 @@
 /* Voice calls module. Written against browser defaults (no Tailwind preflight),
    so it is scoped under .voice and the defaults it relies on are restored here.
-   Colours come from the shared DevMate tokens in globals.css. */
+   Colours come from the shared Orqad AI tokens in globals.css. */
 .voice {
   --surface: var(--panel);
   --surface-2: var(--panel-2);

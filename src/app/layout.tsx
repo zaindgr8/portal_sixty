@@ -1,20 +1,19 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Lexend } from 'next/font/google';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
-const lexend = Lexend({ variable: '--font-lexend', subsets: ['latin'], weight: ['500', '600', '700'] });
+const jakarta = Plus_Jakarta_Sans({ variable: '--font-jakarta', subsets: ['latin'], weight: ['400', '500', '600', '700', '800'] });
 
 export const metadata: Metadata = {
-  title: { default: 'Sixty by DevMate', template: '%s · Sixty' },
-  description: 'Sixty by DevMate: AI WhatsApp and voice agents that answer every lead in 60 seconds, with one shared inbox and lead pipeline.',
-  // Icons come from app/icon.svg and app/apple-icon.png (the Sixty ring, as on sixty.devmatesolutions.com).
+  title: { default: 'Orqad AI Engage', template: '%s · Orqad AI Engage' },
+  description: 'Orqad AI Engage, part of Orqad AI CRM: AI WhatsApp, Instagram and voice agents that answer every lead in 60 seconds, with one shared inbox and pipeline.',
+  // Icons come from app/icon.svg and app/apple-icon.png (the Orqad face).
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f6f5' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+    { media: '(prefers-color-scheme: light)', color: '#fff8f3' },
+    { media: '(prefers-color-scheme: dark)', color: '#14131f' },
   ],
 };
 
@@ -27,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className={`${inter.variable} ${lexend.variable} antialiased`}>{children}</body>
+      <body className={`${jakarta.variable} antialiased`}>{children}</body>
     </html>
   );
 }

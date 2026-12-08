@@ -19,11 +19,11 @@ type View = {
   canEdit: boolean;
 };
 
-// Where "Book setup call" / "Message the Sixty team" go: a WhatsApp number if configured, otherwise email.
+// Where "Book setup call" / "Message the Orqad AI team" go: a WhatsApp number if configured, otherwise email.
 const SUPPORT_WA = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
 const HELP_WHATSAPP = SUPPORT_WA
-  ? `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent("Hi, I'd like help setting up Sixty")}`
-  : `mailto:management@devmatesolutions.com?subject=${encodeURIComponent("Help setting up Sixty")}`;
+  ? `https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent("Hi, I'd like help setting up Orqad AI Engage")}`
+  : `mailto:management@devmatesolutions.com?subject=${encodeURIComponent("Help setting up Orqad AI Engage")}`;
 
 function InstagramGlyph({ size = 18 }: { size?: number }) {
   return (
@@ -34,7 +34,7 @@ function InstagramGlyph({ size = 18 }: { size?: number }) {
 }
 
 const META: Record<SetupStepKey, { title: string; desc: string; icon: React.ComponentType<{ size?: number }> }> = {
-  account: { title: "Create your account", desc: "You're in. Welcome to Sixty.", icon: UserCheck },
+  account: { title: "Create your account", desc: "You're in. Welcome to Orqad AI Engage.", icon: UserCheck },
   whatsapp: { title: "Connect WhatsApp", desc: "The number your customers message. Takes about 5 minutes.", icon: MessageCircle },
   instagram: { title: "Connect Instagram", desc: "Answer DMs, story replies and comments in the same inbox.", icon: InstagramGlyph },
   business: { title: "Tell us about your business", desc: "Your website, what you sell and common questions. We build your agent from this.", icon: Building2 },
@@ -72,7 +72,7 @@ export default function SetupPage() {
             <span className="text-sm font-semibold tabular-nums">{pct}%</span>
           </div>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Get started with Sixty</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Get started with Orqad AI Engage</h1>
             <p className="text-sm text-ink-2">{v.agentLiveAt ? "You're all set: your agent is live and answering leads." : allRequired ? "Thanks! We're building your agent and will switch it on shortly." : `A few quick steps to set up ${v.workspace.name}. You can come back any time.`}</p>
           </div>
         </div>
@@ -114,7 +114,7 @@ export default function SetupPage() {
         </ol>
 
         <p className="mt-6 text-center text-sm text-ink-3">
-          Stuck anywhere? <a href={HELP_WHATSAPP} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">Message the Sixty team</a>. We&apos;ll set it up with you on a quick call.
+          Stuck anywhere? <a href={HELP_WHATSAPP} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">Message the Orqad AI team</a>. We&apos;ll set it up with you on a quick call.
         </p>
       </div>
     </div>
@@ -258,7 +258,7 @@ function BusinessStep({ v, onSaved, onError }: { v: View; onSaved: (r: View) => 
           {saved && <span className="mr-auto flex items-center gap-1 text-xs text-ok"><Check size={13} />Saved</span>}
           <button className="btn" disabled={Boolean(busy)} onClick={() => save(false)}>{busy === "save" && <Loader2 size={15} className="animate-spin" />}Save for later</button>
           <button className="btn btn-primary" disabled={Boolean(busy)} onClick={() => save(true)}>
-            {busy === "submit" && <Loader2 size={15} className="animate-spin" />}{v.submittedAt ? "Update details" : "Send to the Sixty team"}<ArrowRight size={15} />
+            {busy === "submit" && <Loader2 size={15} className="animate-spin" />}{v.submittedAt ? "Update details" : "Send to the Orqad AI team"}<ArrowRight size={15} />
           </button>
         </div>
       )}

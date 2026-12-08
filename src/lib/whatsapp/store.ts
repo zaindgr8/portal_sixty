@@ -4,6 +4,7 @@ import type { AgentEvent, Conversation, Message, Settings } from "./types";
 import { q, qList, sb, sbAll } from "../supabase";
 import { workspaceId, wsFilter as ws } from "../tenant/context";
 import { currentWorkspace } from "../tenant/workspaces";
+import { later, pushLeadToCrm } from "../orqad/bridge";
 
 // All chats, messages, settings and agent activity live in Supabase (see supabase/whatsapp.sql),
 // so every server instance — local or on Vercel — reads the same data and nothing is lost on restart.
@@ -236,15 +237,27 @@ export async function getConversation(id: string): Promise<Conversation | undefi
 
 export async function ensureConversation(id: string, profileName = ""): Promise<Conversation> {
   const w = await workspaceId();
-  await sb("conversations?on_conflict=workspace_id,id", {
+  const inserted = await sb<unknown[]>("conversations?on_conflict=workspace_id,id", {
     method: "POST",
     body: {
       workspace_id: w, id, profile_name: profileName,
       channel: id.startsWith("instagram:") ? "instagram" : "whatsapp",
       phone: id.startsWith("whatsapp:") ? id.slice("whatsapp:".length) : "",
     },
-    prefer: "resolution=ignore-duplicates",
+    prefer: "resolution=ignore-duplicates,return=representation",
   });
+  // A new chat is a new lead for the linked Orqad AI CRM company.
+  if (Array.isArray(inserted) && inserted.length) {
+    const link = (await currentWorkspace())?.config.crm;
+    const channel = id.startsWith("instagram:") ? "instagram" : "whatsapp";
+    later(() => pushLeadToCrm(link, {
+      name: profileName || (channel === "instagram" ? "Instagram lead" : id.replace(/^whatsapp:/, "")),
+      phone: channel === "whatsapp" ? id.replace(/^whatsapp:/, "") : undefined,
+      source: channel,
+      message: `New ${channel === "instagram" ? "Instagram" : "WhatsApp"} chat in Orqad AI Engage`,
+      externalRef: `engage:${w}:${id}`,
+    }));
+  }
   if (profileName) {
     await sb(`conversations?${await ws()}&id=eq.${q(id)}&profile_name=neq.${q(profileName)}`, { method: "PATCH", body: { profile_name: profileName } });
   }

@@ -18,7 +18,7 @@ export default function SetupBanner() {
     <Link href="/setup" className="card mb-6 flex items-center gap-4 border-brand/30 px-5 py-4 transition hover:border-brand/60">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Rocket size={19} /></span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block font-semibold">Finish setting up Sixty</span>
+        <span className="block font-semibold">Finish setting up Orqad AI Engage</span>
         <span className="mt-0.5 block text-sm text-ink-2">{done} of {steps.length} steps done{next ? ` · Next: ${label[next.key] ?? next.key}` : ''}</span>
       </span>
       <span className="hidden h-2 w-32 overflow-hidden rounded-full bg-panel-2 sm:block"><span className="block h-full rounded-full bg-brand" style={{ width: `${(done / steps.length) * 100}%` }} /></span>

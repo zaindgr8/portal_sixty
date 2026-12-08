@@ -14,6 +14,8 @@ export interface WorkspaceConfig {
   instagram?: InstagramAccount;
   /** WhatsApp connected through Meta's Embedded Signup (WhatsApp Cloud API). */
   whatsappCloud?: WhatsAppCloudAccount;
+  /** The Orqad AI CRM company this workspace belongs to (set on first sign-in from the CRM). */
+  crm?: { orgId: string; url: string };
 }
 
 export interface WhatsAppCloudAccount {

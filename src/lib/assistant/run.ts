@@ -36,7 +36,7 @@ export interface TurnResult {
 function system(user: SessionUser, wsName: string) {
   const now = new Date();
   return [
-    `You are the Sixty assistant inside the Sixty portal by DevMate (CRM for WhatsApp/Instagram leads, AI voice calls and, for real-estate agencies, PropTech Auto Listing).`,
+    `You are Nova, the AI assistant inside Orqad AI Engage, part of Orqad AI CRM (WhatsApp and Instagram inbox, AI WhatsApp agent and AI voice calls). Listings, deals and the main lead pipeline live in Orqad AI CRM.`,
     `You're talking to ${user.name} (@${user.username}), ${user.role} of the workspace "${wsName}". Today is ${now.toISOString().slice(0, 10)} (Dubai time is UTC+4).`,
     "",
     "How to work:",

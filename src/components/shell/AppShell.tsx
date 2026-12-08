@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, ChevronDown, ChevronsLeft, Sparkles, ChevronsRight, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import AssistantPanel, { openAssistant } from '@/components/assistant/AssistantPanel';
-import { SixtyLogo, SixtyMark } from './SixtyLogo';
+import { EngageLogo, EngageMark } from './Logo';
 import type { SessionUser } from '@/lib/auth/modules';
 import { api, displayName, useAgentName, useLive } from '@/lib/whatsapp/client';
 import type { Conversation } from '@/lib/whatsapp/types';
@@ -86,8 +86,8 @@ export default function AppShell({ user, features = [], children }: { user: Sess
   const sidebar = (rail: boolean) => (
     <div className="flex h-full flex-col">
       <div className={`flex items-center gap-2.5 px-4 pb-5 pt-5 ${rail ? 'justify-center px-0' : ''}`}>
-        <Link href="/" className="flex min-w-0 items-center gap-2.5 text-white" title="Sixty by DevMate">
-          {rail ? <SixtyMark size={32} className="text-[#E5484D]" /> : <SixtyLogo size={32} />}
+        <Link href="/" className="flex min-w-0 items-center gap-2.5 text-white" title="Orqad AI Engage">
+          {rail ? <EngageMark size={32} /> : <EngageLogo size={30} />}
         </Link>
       </div>
 
@@ -98,10 +98,10 @@ export default function AppShell({ user, features = [], children }: { user: Sess
         <Search size={15} />
         {!rail && <><span>Search…</span><span className="ml-auto rounded border border-white/15 px-1.5 text-[10px]">⌘K</span></>}
       </button>
-      <button onClick={openAssistant} title="Ask Sixty: chat to find anything or make changes  ⌘J"
+      <button onClick={openAssistant} title="Ask Nova: chat to find anything or make changes  ⌘J"
         className={`mx-3 -mt-2 mb-4 flex items-center gap-2 rounded-xl bg-ai/15 px-3 py-2 text-[13px] font-medium text-white transition hover:bg-ai/25 ${rail ? 'justify-center px-0' : ''}`}>
         <Sparkles size={15} className="text-ai" />
-        {!rail && <><span>Ask Sixty</span><span className="ml-auto rounded border border-white/15 px-1.5 text-[10px] text-side-ink">⌘J</span></>}
+        {!rail && <><span>Ask Nova</span><span className="ml-auto rounded border border-white/15 px-1.5 text-[10px] text-side-ink">⌘J</span></>}
       </button>
 
       <nav className="scroll-thin min-h-0 flex-1 overflow-y-auto px-3 pb-4">
@@ -180,8 +180,8 @@ export default function AppShell({ user, features = [], children }: { user: Sess
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-line bg-panel px-3 py-2 md:hidden">
           <button onClick={() => setMobileOpen(true)} className="rounded-lg p-1.5 text-ink-2 hover:bg-panel-2" aria-label="Open menu"><Menu size={20} /></button>
-          <SixtyLogo size={26} by={false} />
-          <button onClick={openAssistant} className="ml-auto rounded-lg p-1.5 text-ai hover:bg-panel-2" aria-label="Ask Sixty"><Sparkles size={18} /></button>
+          <EngageLogo size={26} by={false} />
+          <button onClick={openAssistant} className="ml-auto rounded-lg p-1.5 text-ai hover:bg-panel-2" aria-label="Ask Nova"><Sparkles size={18} /></button>
           <button onClick={() => setPalette(true)} className="rounded-lg p-1.5 text-ink-2 hover:bg-panel-2" aria-label="Search"><Search size={18} /></button>
         </header>
         <main className="min-h-0 flex-1">{children}</main>
